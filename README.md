@@ -25,8 +25,22 @@ brew tap darkn3rd/vm-tools
 brew install darkn3rd/vm-tools/hyperkit
 ```
 
-The full name, `darkn3rd/vm-tools/<formula>`, makes sure you get this tap's formula. Where a
+The full name, `darkn3rd/vm-tools/<formula>`, makes sure you get this tap's formula. Homebrew only
+loads formulae from taps you trust, and installing one by its full name trusts that formula. Where a
 bottle exists for your macOS, Homebrew installs it; otherwise it builds the formula from source.
+
+## Build times
+
+How long each tool takes to build from source, downloads included, on a 2020 13-inch MacBook Pro
+(quad-core Intel Core i5, 2.0 GHz). These are times for the same source and steps outside
+Homebrew; a formula's build should take about as long. A bottle skips the build.
+
+| Tool | Time | What takes the time |
+| --- | --- | --- |
+| HyperKit | under 30 seconds | compiling C |
+| xhyve, with the VPNKit patch | under 30 seconds | compiling C |
+| VPNKit | about 9 minutes | building OCaml 4.14 and the OCaml packages VPNKit needs, about 1.2 GB |
+| DataKit | about 13 minutes | building OCaml 4.07 and the OCaml packages DataKit needs |
 
 ## Intel Macs only
 
