@@ -50,8 +50,10 @@ build: tapped formula
 	brew linkage --test $(TAP)/$(FORMULA)
 	brew audit --strict --online --formula $(TAP)/$(FORMULA)
 
+# Removes only FORMULA: brew uninstall would also remove every installed dependency that
+# nothing needs any more, the formula's or not
 uninstall: tapped formula
-	brew uninstall --formula $(TAP)/$(FORMULA)
+	HOMEBREW_NO_AUTOREMOVE=1 brew uninstall --formula $(TAP)/$(FORMULA)
 
 same-versions:
 	@for tool in shellcheck actionlint; do \
