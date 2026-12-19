@@ -8,6 +8,11 @@ class Datakit < Formula
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/datakit.git", branch: "ng"
 
+  bottle do
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/datakit-1.0.0-ng.4"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "53a49ed9f700a074843033b6f9ee926cc93485af887109fa1c1894f8866638d6"
+  end
+
   depends_on "opam" => :build
   depends_on "pkgconf" => :build
   depends_on :macos
