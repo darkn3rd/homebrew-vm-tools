@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Finds formulae whose source branch has moved on, and updates them to the branch's tip.
+#
+# Each formula pins a commit tarball in `url`, and its `head` line names the repository and branch
+# to follow. For each formula, this compares the pinned commit with the branch's tip. If they
+# differ, it sets url, version and sha256 for the tip and removes the bottle block and revision,
+# which no longer apply. The version is the last tag before the tip and, if the tip isn't tagged,
+# the number of commits since it, as `git describe` gives them: v0.6.0-78-g42340d10 is 0.6.0-78.
+#
+# Usage: scripts/bump [--check | --pr] [formula ...]
+#   --check  only report what would change, and exit 1 if anything would
+#   --pr     for each update, push a branch, open a pull request and start tests.yml on it
+#            (needs gh, logged in, and a clean checkout of main)
+# With no formula, it checks every formula in Formula/.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+mode="write"
+case "${1-}" in
+  --check) mode="check"; shift ;;
+  --pr) mode="pr"; shift ;;
+  -h | --help) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 0 ;;
+esac
+
+if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
+  echo "--pr needs a clean checkout" >&2
+  exit 2
+fi
+
+tap=darkn3rd/vm-tools
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+if [[ $# -eq 0 ]]; then
+  set -- Formula/*.rb
+fi
+
+outdated=0
+
+for arg in "$@"; do
+  name="$(basename "$arg" .rb)"
+  file="Formula/$name.rb"
+  [[ -f "$file" ]] || { echo "$name: no $file" >&2; exit 2; }
+
+  # head "https://github.com/OWNER/REPO.git", branch: "BRANCH"
+  head_line="$(grep -E '^  head "https://github\.com/[^"]+\.git", branch: "[^"]+"' "$file")" ||
+    { echo "$name: no head line with a GitHub URL and a branch" >&2; exit 2; }
+  repo="$(sed -E 's|.*github\.com/([^"]+)\.git".*|\1|' <<<"$head_line")"
+  branch="$(sed -E 's|.*branch: "([^"]+)".*|\1|' <<<"$head_line")"
+  pinned="$(sed -nE 's|^  url "https://github\.com/[^"]+/archive/([0-9a-f]{40})\.tar\.gz"$|\1|p' "$file")"
+  [[ -n "$pinned" ]] || { echo "$name: url isn't a commit tarball from GitHub" >&2; exit 2; }
+
+  tip="$(git ls-remote "https://github.com/$repo.git" "refs/heads/$branch" | cut -f1)"
+  [[ -n "$tip" ]] || { echo "$name: $repo has no branch $branch" >&2; exit 2; }
+
+  if [[ "$tip" == "$pinned" ]]; then
+    echo "$name: up to date at $repo@${tip:0:10} ($branch)"
+    continue
+  fi
+  outdated=1
+
+  # The history without file contents is enough for git describe
+  clone="$work/$name"
+  git clone --quiet --filter=blob:none --no-checkout --single-branch --branch "$branch" \
+    "https://github.com/$repo.git" "$clone"
+  described="$(git -C "$clone" describe --tags --long "$tip")"
+  # v0.6.0-78-g42340d10: the tag, then the commits since it, then the commit
+  tag="${described%-*-g*}"
+  count="${described#"$tag"-}"
+  count="${count%%-*}"
+  version="${tag#v}"
+  [[ "$count" == 0 ]] || version="$version-$count"
+
+  old_version="$(sed -nE 's/^  version "([^"]+)"$/\1/p' "$file")"
+  echo "$name: $old_version -> $version ($repo@${tip:0:10}, $branch)"
+  [[ "$mode" == check ]] && continue
+
+  if [[ "$mode" == pr ]]; then
+    pr_branch="bump/$name-$version"
+    if git ls-remote --exit-code --heads origin "$pr_branch" >/dev/null; then
+      echo "$name: $pr_branch is already on origin; skipping"
+      continue
+    fi
+    git switch --quiet --create "$pr_branch" origin/main
+  fi
+
+  url="https://github.com/$repo/archive/$tip.tar.gz"
+  curl -fsSL -o "$work/$name.tar.gz" "$url"
+  sha256="$(shasum -a 256 "$work/$name.tar.gz" | cut -d' ' -f1)"
+
+  URL="$url" VERSION="$version" SHA256="$sha256" perl -0pi -e '
+    s/^  url "[^"]+"$/  url "$ENV{URL}"/m or die "no url line\n";
+    s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m or die "no version line\n";
+    s/^  sha256 "[0-9a-f]{64}"$/  sha256 "$ENV{SHA256}"/m or die "no sha256 line\n";
+    s/^  revision \d+\n//m;
+    s/\n  bottle do\n.*?\n  end\n//s;
+  ' "$file"
+
+  if [[ "$mode" == pr ]]; then
+    git add "$file"
+    git commit --quiet -m "$name $version"
+    git push --quiet origin "$pr_branch"
+    gh pr create --head "$pr_branch" --base main --title "$name $version" --body "$(
+      cat <<EOF
+Updates \`$name\` to [$repo@${tip:0:10}](https://github.com/$repo/commit/$tip), the tip of \`$branch\`.
+
+Changes since the pinned commit: https://github.com/$repo/compare/$pinned...$tip
+
+\`tests.yml\` builds the bottles. When it passes, publish with the **brew pr-pull** workflow and this pull request's number; don't merge it.
+EOF
+    )"
+    # A pull request opened with GITHUB_TOKEN starts no workflows, but a dispatch does,
+    # and brew pr-pull finds the run by the pull request's head commit
+    gh workflow run tests.yml --ref "$pr_branch" -f formulae="$tap/$name"
+
+    # An older update of this formula that is still open has been overtaken by this one
+    new_pr="$(gh pr view "$pr_branch" --json number --jq .number)"
+    gh pr list --state open --json number,headRefName \
+      --jq ".[] | select(.headRefName | startswith(\"bump/$name-\")) | select(.headRefName != \"$pr_branch\") | .number" |
+      while read -r old_pr; do
+        gh pr close "$old_pr" --delete-branch --comment "Superseded by #$new_pr."
+      done
+
+    git switch --quiet -
+  fi
+done
+
+if [[ "$mode" == check ]]; then
+  exit "$outdated"
+fi
