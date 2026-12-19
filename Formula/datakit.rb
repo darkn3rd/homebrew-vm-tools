@@ -1,17 +1,15 @@
 class Datakit < Formula
   desc "Git-backed database that a VM can mount over 9P"
   homepage "https://github.com/darkn3rd/datakit"
-  url "https://github.com/darkn3rd/datakit/archive/refs/tags/v1.0.0-ng.1.tar.gz"
-  version "1.0.0-ng.1"
-  sha256 "ed2496cb68e02b3dc9dea7c57498452d45b3409a311ee539d5f5a094205139f9"
+  url "https://github.com/darkn3rd/datakit/archive/refs/tags/v1.0.0-ng.4.tar.gz"
+  version "1.0.0-ng.4"
+  sha256 "20d066d8b6a500f7261b61a90d802c350ef08351e7da72d5bda332dacbcb4a0c"
   license "Apache-2.0"
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
-  head "https://github.com/darkn3rd/datakit.git", branch: "master"
+  head "https://github.com/darkn3rd/datakit.git", branch: "ng"
 
   depends_on "opam" => :build
   depends_on "pkgconf" => :build
-  # DataKit needs OCaml older than 4.08, which has no Apple silicon support
-  depends_on arch: :x86_64
   depends_on :macos
 
   uses_from_macos "m4" => :build
@@ -22,17 +20,23 @@ class Datakit < Formula
     ENV["OPAMCOLOR"] = "never"
     # opam must not install system packages itself
     ENV["OPAMNODEPEXTS"] = "1"
-    # choosing versions this old can take opam's solver longer than its default limit
-    ENV["OPAMSOLVERTIMEOUT"] = "1200"
 
+    # opam-overlay has patched copies of the 2019 packages that don't build on newer OCaml. They
+    # keep their version numbers, so listing the overlay first makes opam take them. Many of the
+    # 2019 packages are only in opam's archive repository.
     system "opam", "init", "--bare", "--no-setup", "--disable-sandboxing"
-    # OCaml before 4.08 is only in opam's archive repository
-    system "opam", "switch", "create", "./", "ocaml-base-compiler.4.07.1", "--no-install",
-           "--repos=default,archive=git+https://github.com/ocaml/opam-repository-archive"
-    # base 0.14 needs OCaml 4.08, but opam would still pick it
-    system "opam", "pin", "add", "--switch=./", "base", "v0.13.2", "--no-action"
-    # the archive's package for this release has version limits the source's own files lack
+    system "opam", "repo", "add", "--dont-select", "archive",
+           "git+https://github.com/ocaml/opam-repository-archive"
+    system "opam", "repo", "add", "--dont-select", "ng-overlay", buildpath/"opam-overlay"
+    system "opam", "switch", "create", "./", "ocaml-base-compiler.4.14.5", "--no-install",
+           "--repos=ng-overlay,default,archive"
+    # The 2019 core first, at the versions DataKit 1.0.0 was built with: left to choose them along
+    # with everything else, opam's solver can run past its time limit. cmdliner 2.0 removed the
+    # API that DataKit and these packages' tools use.
+    system "opam", "install", "--switch=./", "irmin.1.4.0", "irmin-git.1.3.0", "irmin-mem.1.3.0",
+           "git.1.11.5", "decompress.0.7", "named-pipe.0.4.0", "cmdliner<2.0.0"
     system "opam", "install", "--switch=./", "datakit.1.0.0", "--deps-only"
+    # the release profile keeps deprecation alerts from newer fmt and cmdliner from being errors
     system "opam", "exec", "--switch=./", "--", "dune", "build", "--profile=release", "-p", "datakit"
     # dune's install folder only has a link into the build tree
     bin.install (buildpath/"_build/install/default/bin/datakit").realpath => "datakit"
