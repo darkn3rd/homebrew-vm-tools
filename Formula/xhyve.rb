@@ -8,6 +8,12 @@ class Xhyve < Formula
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/xhyve.git", branch: "arm64"
 
+  bottle do
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/xhyve-0.2.0-ng.1"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "af40fd5c98bcc5f4ed90f8a5bbfa840f52dd8db24c218457a3cac61c48a91623"
+    sha256 cellar: :any_skip_relocation, tahoe:       "d5a8bf5f72295a79e08007bbab2d81897fdedae13c579abcdd2e2865fe2b8fcc"
+  end
+
   depends_on :macos
 
   def install
