@@ -1,5 +1,7 @@
-# Builds and tests each changed formula on an Intel Mac, and keeps the bottles as an artifact.
-# From the template that brew tap-new uses.
+# Builds and tests each changed formula on an Intel Mac and an Apple silicon Mac, and keeps the
+# bottles as artifacts. From the template that brew tap-new uses, with a dispatch for the pull
+# requests that scripts/bump opens: GitHub starts no workflow for those, and a dispatched run has
+# no base to detect changed formulae from, so it names them.
 name: brew test-bot
 
 on:
@@ -7,6 +9,11 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+    inputs:
+      formulae:
+        description: Formulae to build and test, comma-separated (e.g. darkn3rd/vm-tools/hyperkit)
+        required: true
 
 permissions: {}
 
@@ -17,9 +24,11 @@ defaults:
 jobs:
   test-bot:
     strategy:
+      # a failure on one Mac shouldn't cancel the other's build
+      fail-fast: false
       matrix:
-        # HyperKit and xhyve only run on Intel Macs, so every formula here is Intel-only
-        os: [ macos-26-intel ]
+        # datakit is Intel-only; test-bot skips it on Apple silicon
+        os: [ macos-26-intel, macos-26 ]
     runs-on: ${{ matrix.os }}
     permissions:
       actions: read
@@ -54,9 +63,11 @@ jobs:
             --testing-formulae="$TESTING_FORMULAE" \
             --added-formulae="$ADDED_FORMULAE" \
             --deleted-formulae="$DELETED_FORMULAE"
-        if: steps.packages-detect.outputs.testing_formulae || steps.packages-detect.outputs.deleted_formulae
+        if: >-
+          steps.packages-detect.outputs.testing_formulae || steps.packages-detect.outputs.deleted_formulae ||
+          inputs.formulae
         env:
-          TESTING_FORMULAE: ${{ steps.packages-detect.outputs.testing_formulae }}
+          TESTING_FORMULAE: ${{ steps.packages-detect.outputs.testing_formulae || inputs.formulae }}
           ADDED_FORMULAE: ${{ steps.packages-detect.outputs.added_formulae }}
           DELETED_FORMULAE: ${{ steps.packages-detect.outputs.deleted_formulae }}
 
@@ -71,7 +82,7 @@ jobs:
           ADDED_CASKS: ${{ steps.packages-detect.outputs.added_casks }}
 
       - name: Upload bottles as artifact
-        if: always() && steps.packages-detect.outputs.testing_formulae
+        if: always() && (steps.packages-detect.outputs.testing_formulae || inputs.formulae)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bottles_${{ matrix.os }}
