@@ -1,0 +1,50 @@
+# Checks each formula's source branch every day, and for each one that has moved on, opens a pull
+# request that updates the formula and starts tests.yml on it. Publish a pull request whose tests
+# pass with the brew pr-pull workflow.
+name: bump
+
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+    inputs:
+      formulae:
+        description: Formulae to check, space-separated (all if empty)
+        required: false
+
+permissions: {}
+
+# two runs at once could open the same pull request twice
+concurrency:
+  group: bump
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      # tests.yml is dispatched, as GitHub starts no workflow for a pull request GITHUB_TOKEN opens
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # scripts/bump pushes each update's branch with this token
+          persist-credentials: true # zizmor: ignore[artipacked]
+
+      - name: Set up git
+        uses: Homebrew/actions/git-user-config@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+
+      - name: Open pull requests for updated sources
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORMULAE: ${{ inputs.formulae }}
+        run: |
+          # FORMULAE is meant to split into words
+          # shellcheck disable=SC2086
+          scripts/bump --pr $FORMULAE
