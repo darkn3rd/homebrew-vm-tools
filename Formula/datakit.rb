@@ -1,9 +1,9 @@
 class Datakit < Formula
   desc "Git-backed database that a VM can mount over 9P"
   homepage "https://github.com/darkn3rd/datakit"
-  url "https://github.com/darkn3rd/datakit/archive/e047e55a2dfa3aaec02398d7d7699f4f7afd2b47.tar.gz"
-  version "1.0.0"
-  sha256 "ffbde4a81a4542f2fd489f65325870c93aae079f918e9cfbf0a56bed2832976b"
+  url "https://github.com/darkn3rd/datakit/archive/refs/tags/v1.0.0-ng.1.tar.gz"
+  version "1.0.0-ng.1"
+  sha256 "ed2496cb68e02b3dc9dea7c57498452d45b3409a311ee539d5f5a094205139f9"
   license "Apache-2.0"
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/datakit.git", branch: "master"
