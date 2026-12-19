@@ -5,7 +5,7 @@ class Datakit < Formula
   version "1.0.0"
   sha256 "ffbde4a81a4542f2fd489f65325870c93aae079f918e9cfbf0a56bed2832976b"
   license "Apache-2.0"
-  # scripts/bump follows this branch
+  # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/datakit.git", branch: "master"
 
   depends_on "opam" => :build

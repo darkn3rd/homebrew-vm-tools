@@ -5,7 +5,7 @@ class Vpnkit < Formula
   version "0.6.0-78"
   sha256 "acab7d8fffba39588453fd8932ad4c4e4a20850d1b8c429b2dd20a6b2be6d5df"
   license "Apache-2.0"
-  # scripts/bump follows this branch
+  # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/vpnkit.git", branch: "master"
 
   depends_on "dune" => :build

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Finds formulae whose source branch has moved on, and updates them to the branch's tip.
+# Finds formulae whose fork has a newer release tag, and updates them to it.
 #
-# Each formula pins a commit tarball in `url`, and its `head` line names the repository and branch
-# to follow. For each formula, this compares the pinned commit with the branch's tip. If they
-# differ, it sets url, version and sha256 for the tip and removes the bottle block and revision,
-# which no longer apply. The version is the last tag before the tip and, if the tip isn't tagged,
-# the number of commits since it, as `git describe` gives them: v0.6.0-78-g42340d10 is 0.6.0-78.
+# A release of a fork is a tag named after the upstream version it builds on, then -ng. and a
+# number: v0.6.0-ng.1, v0.6.0-ng.2, then v0.7.0-ng.1 after upstream's 0.7.0. The formula's head
+# line names the fork. For each formula, this finds the fork's newest such tag, and if the formula
+# doesn't pin it, sets url, version and sha256 for it and removes the bottle block and revision,
+# which no longer apply. A fork with no such tag yet is left alone.
 #
 # Usage: scripts/bump [--check | --pr] [formula ...]
 #   --check  only report what would change, and exit 1 if anything would
@@ -20,7 +20,7 @@ mode="write"
 case "${1-}" in
   --check) mode="check"; shift ;;
   --pr) mode="pr"; shift ;;
-  -h | --help) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 0 ;;
+  -h | --help) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
 
 if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
@@ -29,8 +29,16 @@ if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
 fi
 
 tap=darkn3rd/vm-tools
+release_tag='^v[0-9]+(\.[0-9]+)*-ng\.[0-9]+$'
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+
+# Homebrew's own comparison, where it is installed: 0.6.0-78 sorts after 0.6.0-ng.1 there, so a
+# move from a commit pin to the first tag can be a downgrade that brew upgrade would never offer
+older_in_homebrew() {
+  command -v brew >/dev/null || return 1
+  brew ruby -e 'exit(Version.new(ARGV[0]) < Version.new(ARGV[1]) ? 0 : 1)' "$1" "$2" 2>/dev/null
+}
 
 if [[ $# -eq 0 ]]; then
   set -- Formula/*.rb
@@ -44,36 +52,33 @@ for arg in "$@"; do
   [[ -f "$file" ]] || { echo "$name: no $file" >&2; exit 2; }
 
   # head "https://github.com/OWNER/REPO.git", branch: "BRANCH"
-  head_line="$(grep -E '^  head "https://github\.com/[^"]+\.git", branch: "[^"]+"' "$file")" ||
-    { echo "$name: no head line with a GitHub URL and a branch" >&2; exit 2; }
-  repo="$(sed -E 's|.*github\.com/([^"]+)\.git".*|\1|' <<<"$head_line")"
-  branch="$(sed -E 's|.*branch: "([^"]+)".*|\1|' <<<"$head_line")"
-  pinned="$(sed -nE 's|^  url "https://github\.com/[^"]+/archive/([0-9a-f]{40})\.tar\.gz"$|\1|p' "$file")"
-  [[ -n "$pinned" ]] || { echo "$name: url isn't a commit tarball from GitHub" >&2; exit 2; }
+  repo="$(sed -nE 's|^  head "https://github\.com/([^"]+)\.git".*|\1|p' "$file")"
+  [[ -n "$repo" ]] || { echo "$name: no head line with a GitHub URL" >&2; exit 2; }
+  url_line="$(sed -nE 's/^  url "([^"]+)"$/\1/p' "$file")"
+  old_version="$(sed -nE 's/^  version "([^"]+)"$/\1/p' "$file")"
+  # .../archive/refs/tags/TAG.tar.gz, or .../archive/COMMIT.tar.gz before the fork had a tag
+  pinned="$(sed -nE 's|^https://github\.com/[^/]+/[^/]+/archive/(refs/tags/)?([^/]+)\.tar\.gz$|\2|p' <<<"$url_line")"
+  [[ -n "$pinned" ]] || { echo "$name: url isn't a GitHub archive tarball" >&2; exit 2; }
 
-  tip="$(git ls-remote "https://github.com/$repo.git" "refs/heads/$branch" | cut -f1)"
-  [[ -n "$tip" ]] || { echo "$name: $repo has no branch $branch" >&2; exit 2; }
+  tag="$(git ls-remote --tags --refs "https://github.com/$repo.git" |
+    sed 's|.*refs/tags/||' | grep -E "$release_tag" | sort -V | tail -1)" || true
+  if [[ -z "$tag" ]]; then
+    echo "$name: $repo has no release tag like v1.2.3-ng.1 yet; staying at $old_version"
+    continue
+  fi
+  if [[ "$tag" == "$pinned" ]]; then
+    echo "$name: up to date at $repo $tag"
+    continue
+  fi
 
-  if [[ "$tip" == "$pinned" ]]; then
-    echo "$name: up to date at $repo@${tip:0:10} ($branch)"
+  version="${tag#v}"
+  if older_in_homebrew "$version" "$old_version"; then
+    echo "$name: $repo's newest tag, $tag, is older than $old_version to Homebrew; skipping" >&2
+    outdated=1
     continue
   fi
   outdated=1
-
-  # The history without file contents is enough for git describe
-  clone="$work/$name"
-  git clone --quiet --filter=blob:none --no-checkout --single-branch --branch "$branch" \
-    "https://github.com/$repo.git" "$clone"
-  described="$(git -C "$clone" describe --tags --long "$tip")"
-  # v0.6.0-78-g42340d10: the tag, then the commits since it, then the commit
-  tag="${described%-*-g*}"
-  count="${described#"$tag"-}"
-  count="${count%%-*}"
-  version="${tag#v}"
-  [[ "$count" == 0 ]] || version="$version-$count"
-
-  old_version="$(sed -nE 's/^  version "([^"]+)"$/\1/p' "$file")"
-  echo "$name: $old_version -> $version ($repo@${tip:0:10}, $branch)"
+  echo "$name: $old_version -> $version ($repo $tag)"
   [[ "$mode" == check ]] && continue
 
   if [[ "$mode" == pr ]]; then
@@ -85,10 +90,11 @@ for arg in "$@"; do
     git switch --quiet --create "$pr_branch" origin/main
   fi
 
-  url="https://github.com/$repo/archive/$tip.tar.gz"
+  url="https://github.com/$repo/archive/refs/tags/$tag.tar.gz"
   curl -fsSL -o "$work/$name.tar.gz" "$url"
   sha256="$(shasum -a 256 "$work/$name.tar.gz" | cut -d' ' -f1)"
 
+  # version stays explicit: Homebrew reads v0.6.0-ng.2.tar.gz as version 2
   URL="$url" VERSION="$version" SHA256="$sha256" perl -0pi -e '
     s/^  url "[^"]+"$/  url "$ENV{URL}"/m or die "no url line\n";
     s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m or die "no version line\n";
@@ -103,9 +109,9 @@ for arg in "$@"; do
     git push --quiet origin "$pr_branch"
     gh pr create --head "$pr_branch" --base main --title "$name $version" --body "$(
       cat <<EOF
-Updates \`$name\` to [$repo@${tip:0:10}](https://github.com/$repo/commit/$tip), the tip of \`$branch\`.
+Updates \`$name\` to [$repo $tag](https://github.com/$repo/releases/tag/$tag).
 
-Changes since the pinned commit: https://github.com/$repo/compare/$pinned...$tip
+Changes since $pinned: https://github.com/$repo/compare/$pinned...$tag
 
 \`tests.yml\` builds the bottles. When it passes, publish with the **brew pr-pull** workflow and this pull request's number; don't merge it.
 EOF

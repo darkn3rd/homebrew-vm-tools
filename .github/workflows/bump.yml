@@ -1,6 +1,7 @@
-# Checks each formula's source branch every day, and for each one that has moved on, opens a pull
-# request that updates the formula and starts tests.yml on it. Publish a pull request whose tests
-# pass with the brew pr-pull workflow.
+# Checks each fork every day. For each one with a newer release tag (v1.2.3-ng.1), opens a pull
+# request that updates the formula and starts tests.yml on it; publish one whose tests pass with
+# the brew pr-pull workflow. For each fork behind the project it was forked from, keeps an issue
+# open until the fork catches up.
 name: bump
 
 on:
@@ -37,10 +38,14 @@ jobs:
           # scripts/bump pushes each update's branch with this token
           persist-credentials: true # zizmor: ignore[artipacked]
 
+      # scripts/bump compares versions as Homebrew does, to skip a tag that would be a downgrade
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+
       - name: Set up git
         uses: Homebrew/actions/git-user-config@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
 
-      - name: Open pull requests for updated sources
+      - name: Open pull requests for new release tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORMULAE: ${{ inputs.formulae }}
@@ -48,3 +53,23 @@ jobs:
           # FORMULAE is meant to split into words
           # shellcheck disable=SC2086
           scripts/bump --pr $FORMULAE
+
+  upstream:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Keep an issue open for each fork behind its parent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORMULAE: ${{ inputs.formulae }}
+        run: |
+          # FORMULAE is meant to split into words; a fork that is behind isn't a failure
+          # shellcheck disable=SC2086
+          scripts/upstream --issue $FORMULAE || [[ $? == 1 ]]

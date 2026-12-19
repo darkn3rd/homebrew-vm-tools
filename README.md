@@ -14,8 +14,8 @@ The sources are forks of [moby/hyperkit](https://github.com/moby/hyperkit),
 [machyve/xhyve](https://github.com/machyve/xhyve), [moby/vpnkit](https://github.com/moby/vpnkit) and
 [moby/datakit](https://github.com/moby/datakit). The forks' `arm64` branches add an Apple silicon
 backend, and xhyve's adds HyperKit's VPNKit device. None of these projects publishes binaries, and
-none is in Homebrew's own repository. Each formula builds a pinned commit of its branch, and the
-bottles, built by this tap's CI, are in its GitHub releases.
+none is in Homebrew's own repository. Each formula builds a release tag of its fork, and the bottles,
+built by this tap's CI, are in its GitHub releases.
 
 ## Install
 
@@ -57,28 +57,38 @@ September 2027. Until then, this tap keeps building Intel bottles.
 
 ## Updates and bottles
 
-Each formula's `head` line names the branch it follows, and its `url` pins a commit of it. Its
-version is the last tag before that commit and the number of commits since, as `git describe`
-gives them: `v0.6.0-78-g42340d10` is `0.6.0-78`, and the binaries print the same.
+Each formula builds a release of its fork: a tag named after the upstream version it builds on,
+then `-ng.` and a number. `v0.6.0-ng.1` and `v0.6.0-ng.2` build on upstream's 0.6.0, and after
+upstream's 0.7.0 the next is `v0.7.0-ng.1`. The formula's version is the tag without the `v`. Until
+a fork has its first such tag, its formula stays on the commit it pins now.
 
-1. Every day, `.github/workflows/bump.yml` runs `scripts/bump --pr`. For each formula whose branch
-   has new commits, it opens a pull request named `<formula> <version>` that pins the branch's tip,
-   and closes that formula's older update if one is still open.
-2. `.github/workflows/tests.yml` builds and tests the changed formula on both runners with
+In each fork, `master` mirrors the project it was forked from, and the work is on another branch
+(the formula's `head` line names it, for `brew install --HEAD`). To bring upstream's changes in,
+sync `master`, merge it into that branch, and tag a release.
+
+1. Every day, `.github/workflows/bump.yml` runs `scripts/bump --pr`. For each fork with a newer
+   release tag than its formula pins, it opens a pull request named `<formula> <version>`, and
+   closes that formula's older update if one is still open. It skips a tag that Homebrew would
+   take for a downgrade, as `brew upgrade` would never offer it.
+2. The same workflow runs `scripts/upstream --issue`, which keeps an issue open for each fork
+   whose `master` lacks commits from its parent's, and closes it once the fork has caught up.
+3. `.github/workflows/tests.yml` builds and tests the changed formula on both runners with
    `brew test-bot`, and keeps the bottles as workflow artifacts. A pull request you open runs it
    by itself. GitHub starts no workflow for a pull request that the bump workflow opens, so the
    bump workflow starts `tests.yml` on its branch, naming the formula.
-3. Once the tests pass, run the **brew pr-pull** workflow (`.github/workflows/publish.yml`) by
+4. Once the tests pass, run the **brew pr-pull** workflow (`.github/workflows/publish.yml`) by
    hand, with the pull request's number. It uploads the bottles to a GitHub release named
    `<formula>-<version>`, adds a `bottle do` block to the formula and pushes to `main`. Don't
    merge the pull request yourself: the pushed commits end with `Closes #<number>.`, which
    closes it. `brew upgrade` then installs the new version.
 
 The bump workflow needs **Allow GitHub Actions to create and approve pull requests** turned on,
-under the repository's Settings, Actions, General, Workflow permissions.
+under the repository's Settings, Actions, General, Workflow permissions. Nothing here approves a
+pull request; you publish each one.
 
-To check by hand, `make outdated` lists the formulae that are behind, and changes nothing.
-`scripts/bump hyperkit` updates `Formula/hyperkit.rb` in this checkout.
+To check by hand, `make outdated` lists the formulae behind their fork's newest release, and
+`make upstream` the forks behind their parents; neither changes anything. `scripts/bump hyperkit`
+updates `Formula/hyperkit.rb` in this checkout.
 
 The release URL comes from the tap's name, so the repository has to be named
 `homebrew-vm-tools`, as Homebrew expects of every tap.

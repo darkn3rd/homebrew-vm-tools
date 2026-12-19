@@ -5,7 +5,7 @@ class Hyperkit < Formula
   version "0.20210107-20"
   sha256 "c26ba5947e7f2b61c3bba711257503c6336c1e65c851b1c69c43e26607985314"
   license "BSD-2-Clause"
-  # scripts/bump follows this branch
+  # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/hyperkit.git", branch: "arm64"
 
   depends_on :macos
