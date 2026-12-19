@@ -1,9 +1,9 @@
 class Vpnkit < Formula
   desc "Gives a VM a network without root, using the host's own connections"
   homepage "https://github.com/darkn3rd/vpnkit"
-  url "https://github.com/darkn3rd/vpnkit/archive/42340d105737658de198210f3fac377ff56c7256.tar.gz"
-  version "0.6.0-78"
-  sha256 "acab7d8fffba39588453fd8932ad4c4e4a20850d1b8c429b2dd20a6b2be6d5df"
+  url "https://github.com/darkn3rd/vpnkit/archive/refs/tags/v0.6.0-ng.1.tar.gz"
+  version "0.6.0-ng.1"
+  sha256 "b099e66fdf05128ed2dae9b283e85d5df1bed5a7374a63c058e2389d59a9476c"
   license "Apache-2.0"
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/vpnkit.git", branch: "master"

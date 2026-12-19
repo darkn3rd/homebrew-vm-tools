@@ -1,9 +1,9 @@
 class Xhyve < Formula
   desc "Lightweight hypervisor, with HyperKit's VPNKit network device"
   homepage "https://github.com/darkn3rd/xhyve"
-  url "https://github.com/darkn3rd/xhyve/archive/d9d055383a61b9079d4c7084e09cbfcf6a187e9a.tar.gz"
-  version "0.2.0-168"
-  sha256 "d953423cd22ff7a29f8fda6f07b74ee2db4356e23e6285b7323d989a70754940"
+  url "https://github.com/darkn3rd/xhyve/archive/refs/tags/v0.2.0-ng.1.tar.gz"
+  version "0.2.0-ng.1"
+  sha256 "9ee2e9ccdca2231c990cf59550f8803ace963ce486e3ea1b50b5315fb3b46c15"
   license "BSD-2-Clause"
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/xhyve.git", branch: "arm64"
