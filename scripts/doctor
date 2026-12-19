@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# Check that this Mac can check, build and test this tap's formulae: what make lint, make style
+# and make build need. Read-only: it reports problems and prints the commands that fix them.
+#
+#   scripts/doctor          (or: make doctor, mise run doctor)
+#
+# Exit status is 1 if any check fails; warnings do not fail it.
+
+set -u -o pipefail
+
+readonly TAP=darkn3rd/vm-tools
+readonly FORMULAE="hyperkit xhyve vpnkit datakit"
+# The tools whose versions brew style needs to find on the PATH, or it installs its own
+readonly BREW_STYLE_TOOLS="shellcheck actionlint"
+# The largest build, VPNKit's, fills about 1.2 GB with OCaml packages
+readonly NEED_GB=5
+
+# Colour the marks and section headings only on a terminal, and never when NO_COLOR is set.
+# Warnings are orange where the terminal has 256 colours, else yellow.
+GREEN="" RED="" ORANGE="" HEADING="" RESET=""
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  GREEN=$'\033[32m' RED=$'\033[31m' HEADING=$'\033[1;36m' RESET=$'\033[0m'
+  if [ "$(tput colors 2>/dev/null || echo 8)" -ge 256 ]; then
+    ORANGE=$'\033[38;5;214m'
+  else
+    ORANGE=$'\033[33m'
+  fi
+fi
+
+ERRORS=0 WARNINGS=0 FIXES=()
+ok()   { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$1"; }
+warn() { printf '  %s⚠%s %s\n' "$ORANGE" "$RESET" "$1"; WARNINGS=$((WARNINGS + 1)); }
+fail() { printf '  %s✗%s %s\n' "$RED" "$RESET" "$1"; ERRORS=$((ERRORS + 1)); }
+fix()  { FIXES+=("$1"); }
+section() { printf '\n%s=== %s ===%s\n' "$HEADING" "$1" "$RESET"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+# sysctl -n by its full path, which works when /usr/sbin isn't on the PATH; only called on macOS
+sysctl_n() { /usr/sbin/sysctl -n "$1" 2>/dev/null; }
+# First dotted version number in a string: "Homebrew 7.0.19-63-g0c50fcf" -> 7.0.19
+version_of() { printf '%s\n' "$1" | grep -Eo '[0-9]+(\.[0-9]+)+' | head -1; }
+
+# Every formula here is for Intel Macs, so the rest of the checks only make sense on one.
+check_platform() {
+  section "Platform"
+  if [ "$(uname -s)" != Darwin ]; then
+    fail "$(uname -s) can't build these formulae: they are for macOS on Intel"
+    return 1
+  fi
+  if [ "$(sysctl_n hw.optional.arm64)" = 1 ]; then
+    fail "Apple Silicon can't build these formulae: they are for Intel Macs, and HyperKit and xhyve use the Hypervisor framework's Intel API"
+    return 1
+  fi
+  ok "macOS $(sw_vers -productVersion), Intel"
+  # Building doesn't need it, but running a VM with HyperKit or xhyve does
+  if [ "$(sysctl_n kern.hv_support)" = 1 ]; then
+    ok "hardware virtualization is available, for running VMs"
+  else
+    warn "hardware virtualization is not available (kern.hv_support): the formulae build, but HyperKit and xhyve can't run a VM here"
+  fi
+}
+
+check_build_tools() {
+  section "Build tools"
+  if xcode-select -p >/dev/null 2>&1; then
+    ok "Xcode command line tools at $(xcode-select -p)"
+  else
+    fail "the Xcode command line tools are not installed"
+    fix "xcode-select --install"
+  fi
+  local tool
+  for tool in git make; do
+    if have "$tool"; then ok "$tool"; else fail "$tool not found"; fix "xcode-select --install"; fi
+  done
+}
+
+check_homebrew() {
+  section "Homebrew"
+  if ! have brew; then
+    fail "brew not found"
+    # printed for the user to run, so the $( ) stays as it is
+    # shellcheck disable=SC2016
+    fix '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+    return 1
+  fi
+  ok "Homebrew $(version_of "$(brew --version 2>/dev/null | head -1)") at $(brew --prefix)"
+
+  # Homebrew only reads formulae from a tap: make tap links this checkout in as one
+  local tap_dir here target
+  tap_dir=$(brew --repository)/Library/Taps/darkn3rd/homebrew-vm-tools
+  here=$(pwd -P)
+  target=$(readlink "$tap_dir" 2>/dev/null)
+  if [ "$target" = "$here" ]; then
+    ok "$TAP is this checkout"
+  elif [ -e "$tap_dir" ] || [ -L "$tap_dir" ]; then
+    fail "$TAP is ${target:-a copy at $tap_dir}, not this checkout, so make style and make build would check that instead"
+    fix "brew untap $TAP && make tap"
+  else
+    warn "$TAP isn't tapped yet (make style and make build need it)"
+    fix "make tap"
+  fi
+
+  # Homebrew loads a formula from a tap only once it is trusted. brew install trusts the one
+  # formula it is given in full (make build), but brew readall and brew audit skip the formulae
+  # of a tap that isn't trusted, so make style would pass without checking them; CI trusts the
+  # tap. The list is JSON; the tap's own entry is the only one that is exactly
+  # "darkn3rd/vm-tools", quotes included.
+  if grep -q "\"$TAP\"" <<<"$(brew trust --json=v1 2>/dev/null)"; then
+    ok "$TAP is trusted"
+  else
+    fail "$TAP isn't trusted, so make style would skip its formulae"
+    fix "brew trust --tap $TAP"
+  fi
+  case " ${HOMEBREW_FORBIDDEN_TAPS:-} " in
+    *" $TAP "*) fail "HOMEBREW_FORBIDDEN_TAPS names $TAP"; fix "remove $TAP from HOMEBREW_FORBIDDEN_TAPS" ;;
+  esac
+  if [ -n "${HOMEBREW_ALLOWED_TAPS:-}" ]; then
+    case " $HOMEBREW_ALLOWED_TAPS " in
+      *" $TAP "*) ok "HOMEBREW_ALLOWED_TAPS names $TAP" ;;
+      *) fail "HOMEBREW_ALLOWED_TAPS is set and doesn't name $TAP"; fix "add $TAP to HOMEBREW_ALLOWED_TAPS" ;;
+    esac
+  fi
+}
+
+# make lint runs the tools in mise.toml; make style runs brew style with them on the PATH
+check_workflow_tools() {
+  section "Workflow checks (make lint, make style)"
+  if ! have mise; then
+    fail "mise not found (it installs actionlint, shellcheck and zizmor from mise.toml)"
+    fix "brew install mise"
+    return
+  fi
+  ok "mise $(version_of "$(mise --version 2>/dev/null)")"
+  local tool version brew_version
+  # tool names are single words, so splitting on spaces is what's wanted
+  # shellcheck disable=SC2013
+  for tool in $(sed -n '/^\[tools\]/,/^\[/s/^\([a-z][a-z-]*\) *= *".*/\1/p' mise.toml); do
+    version=$(mise current "$tool" 2>/dev/null)
+    if mise where "$tool" >/dev/null 2>&1; then
+      ok "$tool $version"
+    else
+      fail "$tool $version isn't installed"
+      fix "make deps"
+    fi
+  done
+  # brew style installs its own copy unless it finds the same version on the PATH, and Homebrew
+  # has no Intel bottle of shellcheck, so its copy means building GHC's toolchain
+  have brew || return
+  for tool in $BREW_STYLE_TOOLS; do
+    version=$(mise current "$tool" 2>/dev/null)
+    brew_version=$(brew info --formula "$tool" 2>/dev/null | sed -n '1s/.* stable \([0-9.]*\).*/\1/p')
+    if [ "$version" = "$brew_version" ]; then
+      ok "$tool $version is the version brew style wants"
+    else
+      fail "brew style wants $tool $brew_version, but mise.toml has ${version:-none}, so it would install its own"
+      fix "set $tool = \"$brew_version\" in mise.toml, then: make deps"
+    fi
+  done
+}
+
+# Copies on the PATH from outside Homebrew would run instead of the formulae's, or clash with them
+check_other_copies() {
+  section "Other copies of the formulae's tools"
+  local name path prefix clean=1
+  prefix=$(brew --prefix 2>/dev/null)
+  for name in $FORMULAE; do
+    path=$(command -v "$name") || continue
+    case $path in
+      "$prefix"/bin/*) ;;
+      *) warn "$name at $path isn't Homebrew's: it may run instead of the formula's"; clean=0 ;;
+    esac
+  done
+  [ "$clean" = 1 ] && ok "none on the PATH from outside Homebrew"
+}
+
+check_github() {
+  section "GitHub (pull requests and the brew pr-pull workflow)"
+  if ! have gh; then
+    warn "gh not found (optional: for opening pull requests and running the publish workflow)"
+    fix "brew install gh"
+  elif gh auth status >/dev/null 2>&1; then
+    ok "gh $(version_of "$(gh --version 2>/dev/null | head -1)"), signed in"
+  else
+    warn "gh is not signed in"
+    fix "gh auth login"
+  fi
+}
+
+check_disk() {
+  section "Disk space"
+  local avail_kb
+  avail_kb=$(df -Pk "$(brew --cache 2>/dev/null || echo .)" 2>/dev/null | awk 'NR == 2 { print $4 }')
+  if [ -z "$avail_kb" ]; then
+    warn "could not read free disk space"
+  elif [ "$avail_kb" -ge $((NEED_GB * 1024 * 1024)) ]; then
+    ok "$((avail_kb / 1024 / 1024)) GB free"
+  else
+    warn "only $((avail_kb / 1024 / 1024)) GB free (building all the formulae takes about $NEED_GB GB)"
+  fi
+}
+
+cd "$(dirname "$0")/.." || exit 1
+printf 'Checking this Mac for checking and building %s\n' "$TAP"
+if check_platform; then
+  check_build_tools
+  check_homebrew
+  check_workflow_tools
+  check_other_copies
+  check_github
+  check_disk
+fi
+echo ""
+if [ ${#FIXES[@]} -gt 0 ]; then
+  printf '%s=== %s ===%s\n' "$HEADING" "To fix" "$RESET"
+  printf '  %s\n' "${FIXES[@]}" | awk '!seen[$0]++'
+  echo ""
+fi
+echo "$ERRORS error(s), $WARNINGS warning(s)"
+[ "$ERRORS" -eq 0 ]

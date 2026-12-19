@@ -1,0 +1,11 @@
+# Tools that check the workflows: make deps installs them, make lint runs them. Homebrew itself
+# isn't here; it is what this tap is for.
+[tools]
+actionlint = "1.7.12"
+# actionlint runs it on each workflow's run: scripts when it is on the PATH
+shellcheck = "0.12.0"
+zizmor = "1.33.1"
+
+[tasks.doctor]
+description = "Check that this Mac can check, build and test the formulae"
+run = "scripts/doctor"
