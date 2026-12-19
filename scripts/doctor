@@ -39,18 +39,19 @@ sysctl_n() { /usr/sbin/sysctl -n "$1" 2>/dev/null; }
 # First dotted version number in a string: "Homebrew 7.0.19-63-g0c50fcf" -> 7.0.19
 version_of() { printf '%s\n' "$1" | grep -Eo '[0-9]+(\.[0-9]+)+' | head -1; }
 
-# Every formula here is for Intel Macs, so the rest of the checks only make sense on one.
+# The formulae are for macOS, so the rest of the checks only make sense on a Mac.
 check_platform() {
   section "Platform"
   if [ "$(uname -s)" != Darwin ]; then
-    fail "$(uname -s) can't build these formulae: they are for macOS on Intel"
+    fail "$(uname -s) can't build these formulae: they are for macOS"
     return 1
   fi
   if [ "$(sysctl_n hw.optional.arm64)" = 1 ]; then
-    fail "Apple Silicon can't build these formulae: they are for Intel Macs, and HyperKit and xhyve use the Hypervisor framework's Intel API"
-    return 1
+    ok "macOS $(sw_vers -productVersion), Apple silicon"
+    warn "datakit needs OCaml older than 4.08, which has no Apple silicon support: it builds only on Intel"
+  else
+    ok "macOS $(sw_vers -productVersion), Intel"
   fi
-  ok "macOS $(sw_vers -productVersion), Intel"
   # Building doesn't need it, but running a VM with HyperKit or xhyve does
   if [ "$(sysctl_n kern.hv_support)" = 1 ]; then
     ok "hardware virtualization is available, for running VMs"
