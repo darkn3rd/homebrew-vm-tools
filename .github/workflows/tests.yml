@@ -27,7 +27,6 @@ jobs:
       # a failure on one Mac shouldn't cancel the other's build
       fail-fast: false
       matrix:
-        # datakit is Intel-only; test-bot skips it on Apple silicon
         os: [ macos-26-intel, macos-26 ]
     runs-on: ${{ matrix.os }}
     permissions:

@@ -8,12 +8,14 @@ tools that are no longer packaged anywhere else:
 | `hyperkit` | A hypervisor built on macOS's Hypervisor framework | [darkn3rd/hyperkit](https://github.com/darkn3rd/hyperkit), `arm64` branch | Apple silicon, Intel |
 | `xhyve` | The hypervisor HyperKit grew from, with HyperKit's VPNKit network device added | [darkn3rd/xhyve](https://github.com/darkn3rd/xhyve), `arm64` branch | Apple silicon, Intel |
 | `vpnkit` | Gives a VM a network without root, by translating its traffic into the Mac's own connections | [darkn3rd/vpnkit](https://github.com/darkn3rd/vpnkit), `master` | Apple silicon, Intel |
-| `datakit` | A Git-backed database that a VM can mount over 9P | [darkn3rd/datakit](https://github.com/darkn3rd/datakit), `master` | Intel |
+| `datakit` | A Git-backed database that a VM can mount over 9P | [darkn3rd/datakit](https://github.com/darkn3rd/datakit), `ng` branch | Apple silicon, Intel |
 
 The sources are forks of [moby/hyperkit](https://github.com/moby/hyperkit),
 [machyve/xhyve](https://github.com/machyve/xhyve), [moby/vpnkit](https://github.com/moby/vpnkit) and
 [moby/datakit](https://github.com/moby/datakit). The forks' `arm64` branches add an Apple silicon
-backend, and xhyve's adds HyperKit's VPNKit device. None of these projects publishes binaries, and
+backend, and xhyve's adds HyperKit's VPNKit device. DataKit's `ng` branch moves it from OCaml 4.07
+to 4.14, which Apple silicon needs, with patched copies of three 2019 packages in its
+`opam-overlay` folder. None of these projects publishes binaries, and
 none is in Homebrew's own repository. Each formula builds a release tag of its fork, and the bottles,
 built by this tap's CI, are in its GitHub releases.
 
@@ -42,15 +44,16 @@ Homebrew; a formula's build should take about as long. A bottle skips the build.
 | HyperKit | under 30 seconds | compiling C |
 | xhyve, with the VPNKit patch | under 30 seconds | compiling C |
 | VPNKit | about 9 minutes | building OCaml 4.14 and the OCaml packages VPNKit needs, about 1.2 GB |
-| DataKit | about 13 minutes | building OCaml 4.07 and the OCaml packages DataKit needs |
+| DataKit | about 13 minutes with OCaml 4.07; under 5 minutes with the `ng` branch on Apple silicon | building OCaml and the OCaml packages DataKit needs |
 
 ## Apple silicon and Intel
 
 The bottles are built on GitHub's `macos-26` (Apple silicon) and `macos-26-intel` runners.
 
-DataKit needs OCaml older than 4.08, which has no Apple silicon support, so `datakit` installs only
-on Intel Macs. The build times above were measured on Intel; the build steps are the same on Apple
-silicon.
+On Intel, `vpnkit` and `datakit` have no bottles. They build with `dune` and `opam`, which have no
+Intel bottles since Homebrew moved Intel to Tier 3, and `brew test-bot` skips a formula whose build
+tools would have to be compiled first. Installing either on Intel builds it from source, its build
+tools included; both have been built and tested that way.
 
 Homebrew moved Intel macOS to its Tier 3 support in September 2026 and plans to drop it in
 September 2027. Until then, this tap keeps building Intel bottles.
