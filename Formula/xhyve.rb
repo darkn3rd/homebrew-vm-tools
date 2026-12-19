@@ -5,7 +5,7 @@ class Xhyve < Formula
   version "0.2.0-168"
   sha256 "d953423cd22ff7a29f8fda6f07b74ee2db4356e23e6285b7323d989a70754940"
   license "BSD-2-Clause"
-  # scripts/bump follows this branch
+  # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/xhyve.git", branch: "arm64"
 
   depends_on :macos

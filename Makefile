@@ -5,7 +5,7 @@ TAP := darkn3rd/vm-tools
 TAP_DIR := $(shell brew --repository)/Library/Taps/darkn3rd/homebrew-vm-tools
 FORMULA ?=
 
-.PHONY: doctor deps lint tap untap style build uninstall outdated same-versions tapped formula
+.PHONY: doctor deps lint tap untap style build uninstall outdated upstream same-versions tapped formula
 
 # What this Mac is missing for the targets below, and the commands that fix it
 doctor:
@@ -50,10 +50,14 @@ build: tapped formula
 	brew linkage --test $(TAP)/$(FORMULA)
 	brew audit --strict --online --formula $(TAP)/$(FORMULA)
 
-# Which formulae are behind their source branch, as the bump workflow checks each day; changes
-# nothing. scripts/bump with no option updates the formulae in this checkout instead.
+# Which formulae are behind their fork's newest release tag, as the bump workflow checks each day;
+# changes nothing. scripts/bump with no option updates the formulae in this checkout instead.
 outdated:
 	scripts/bump --check
+
+# Which forks are behind the projects they were forked from; changes nothing
+upstream:
+	scripts/upstream
 
 # Removes only FORMULA: brew uninstall would also remove every installed dependency that
 # nothing needs any more, the formula's or not

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Reports which forks are behind the projects they were forked from.
+#
+# Each formula's head line names a fork on GitHub, and GitHub knows its parent. The fork's default
+# branch is meant to mirror the parent's: this counts the parent's commits that it lacks. Syncing
+# the fork, then merging into the branch that is tagged, brings them into the next release.
+#
+# Usage: scripts/upstream [--issue] [formula ...]
+#   --issue  also keep one issue open for each fork that is behind, updated as it falls further
+#            behind, and close it once the fork has caught up (needs gh, logged in)
+# With no formula, it checks every formula in Formula/. Exits 1 if any fork is behind.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+issues=false
+case "${1-}" in
+  --issue) issues=true; shift ;;
+  -h | --help) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 0 ;;
+esac
+
+if [[ $# -eq 0 ]]; then
+  set -- Formula/*.rb
+fi
+
+behind_any=0
+
+for arg in "$@"; do
+  name="$(basename "$arg" .rb)"
+  file="Formula/$name.rb"
+  [[ -f "$file" ]] || { echo "$name: no $file" >&2; exit 2; }
+  fork="$(sed -nE 's|^  head "https://github\.com/([^"]+)\.git".*|\1|p' "$file")"
+  [[ -n "$fork" ]] || { echo "$name: no head line with a GitHub URL" >&2; exit 2; }
+
+  read -r fork_branch parent parent_branch < <(
+    gh api "repos/$fork" --jq '[.default_branch, .parent.full_name // "", .parent.default_branch // ""] | @tsv'
+  )
+  if [[ -z "$parent" ]]; then
+    echo "$name: $fork isn't a fork; nothing to compare"
+    continue
+  fi
+
+  # commits on the parent's branch that the fork's branch lacks
+  behind="$(gh api "repos/$fork/compare/$fork_branch...${parent%%/*}:${parent#*/}:$parent_branch" --jq .ahead_by)"
+  compare="https://github.com/$fork/compare/$fork_branch...${parent%%/*}:${parent#*/}:$parent_branch"
+  if [[ "$behind" == 0 ]]; then
+    echo "$name: $fork $fork_branch has everything in $parent $parent_branch"
+  else
+    behind_any=1
+    echo "$name: $parent $parent_branch has $behind commit(s) that $fork $fork_branch lacks: $compare"
+  fi
+  "$issues" || continue
+
+  title="$name: $parent has new commits"
+  open_issue="$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+    --jq ".[] | select(.title == \"$title\") | .number" | head -1)"
+  if [[ "$behind" == 0 ]]; then
+    if [[ -n "$open_issue" ]]; then
+      gh issue close "$open_issue" --comment "$fork $fork_branch has caught up with $parent."
+    fi
+    continue
+  fi
+  body="$(
+    cat <<EOF
+[$parent](https://github.com/$parent) \`$parent_branch\` has $behind commit(s) that [$fork](https://github.com/$fork) \`$fork_branch\` lacks: $compare
+
+Sync the fork's \`$fork_branch\` with its parent (GitHub's **Sync fork**, or \`git pull upstream $parent_branch\`), merge it into the branch you release from, and tag a release such as \`v1.2.3-ng.1\`. The bump workflow then opens the formula's update.
+
+The upstream check closes this issue once \`$fork_branch\` has caught up.
+EOF
+  )"
+  if [[ -n "$open_issue" ]]; then
+    gh issue edit "$open_issue" --body "$body" >/dev/null
+    echo "$name: updated issue #$open_issue"
+  else
+    gh issue create --title "$title" --body "$body"
+  fi
+done
+
+exit "$behind_any"
