@@ -7,6 +7,11 @@ class Gvproxy < Formula
   # scripts/bump follows upstream's release tags (v1.2.3); --HEAD builds this branch
   head "https://github.com/containers/gvisor-tap-vsock.git", branch: "main"
 
+  bottle do
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/gvproxy-0.9.1"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "673469b7bc994048a4a755b52947f4cf8ad2b587f002338d4926af34c923cdb6"
+  end
+
   depends_on "go" => :build
   depends_on :macos
 
