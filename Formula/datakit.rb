@@ -5,13 +5,9 @@ class Datakit < Formula
   version "1.0.0-ng.4"
   sha256 "20d066d8b6a500f7261b61a90d802c350ef08351e7da72d5bda332dacbcb4a0c"
   license "Apache-2.0"
+  revision 1
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/datakit.git", branch: "ng"
-
-  bottle do
-    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/datakit-1.0.0-ng.4"
-    sha256 cellar: :any_skip_relocation, arm64_tahoe: "53a49ed9f700a074843033b6f9ee926cc93485af887109fa1c1894f8866638d6"
-  end
 
   depends_on "opam" => :build
   depends_on "pkgconf" => :build
@@ -41,6 +37,8 @@ class Datakit < Formula
     system "opam", "install", "--switch=./", "irmin.1.4.0", "irmin-git.1.3.0", "irmin-mem.1.3.0",
            "git.1.11.5", "decompress.0.7", "named-pipe.0.4.0", "cmdliner<2.0.0"
     system "opam", "install", "--switch=./", "datakit.1.0.0", "--deps-only"
+    # datakit --version prints the version dune reads from datakit.opam, which names none
+    inreplace "datakit.opam", /\Aopam-version: "2.0"\n/, "\\0version: \"#{version}\"\n"
     # the release profile keeps deprecation alerts from newer fmt and cmdliner from being errors
     system "opam", "exec", "--switch=./", "--", "dune", "build", "--profile=release", "-p", "datakit"
     # dune's install folder only has a link into the build tree
@@ -49,5 +47,6 @@ class Datakit < Formula
 
   test do
     assert_match "datakit", shell_output("#{bin}/datakit --help=plain")
+    assert_equal version.to_s, shell_output("#{bin}/datakit --version").strip
   end
 end
