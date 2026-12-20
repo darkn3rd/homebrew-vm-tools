@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Reports which forks are behind the projects they were forked from.
 #
-# Each formula's head line names a fork on GitHub, and GitHub knows its parent. The fork's default
-# branch is meant to mirror the parent's: this counts the parent's commits that it lacks. Syncing
-# the fork, then merging into the branch that is tagged, brings them into the next release.
+# Each formula's head line names its source on GitHub. Where that is a fork, GitHub knows its
+# parent, and the fork's default branch is meant to mirror the parent's: this counts the parent's
+# commits that it lacks. Syncing the fork, then merging into the branch that is tagged, brings them
+# into the next release. A formula built from upstream itself has nothing to compare.
 #
 # Usage: scripts/upstream [--issue] [formula ...]
 #   --issue  also keep one issue open for each fork that is behind, updated as it falls further
@@ -16,7 +17,7 @@ cd "$(dirname "$0")/.."
 issues=false
 case "${1-}" in
   --issue) issues=true; shift ;;
-  -h | --help) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 0 ;;
+  -h | --help) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
 
 if [[ $# -eq 0 ]]; then
