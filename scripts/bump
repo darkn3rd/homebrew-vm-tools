@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Finds formulae whose fork has a newer release tag, and updates them to it.
+# Finds formulae whose source has a newer release tag, and updates them to it.
 #
-# A release of a fork is a tag named after the upstream version it builds on, then -ng. and a
-# number: v0.6.0-ng.1, v0.6.0-ng.2, then v0.7.0-ng.1 after upstream's 0.7.0. The formula's head
-# line names the fork. For each formula, this finds the fork's newest such tag, and if the formula
-# doesn't pin it, sets url, version and sha256 for it and removes the bottle block and revision,
-# which no longer apply. A fork with no such tag yet is left alone.
+# The formula's head line names the source repository. A fork owned by this tap's owner is
+# released with tags named after the upstream version it builds on, then -ng. and a number:
+# v0.6.0-ng.1, v0.6.0-ng.2, then v0.7.0-ng.1 after upstream's 0.7.0. Any other repository is
+# followed by its own three-number release tags, such as v0.9.1, skipping v1.0.0-rc1 or v4. For
+# each formula, this finds the newest such tag, and if the formula doesn't pin it, sets url,
+# version (where the formula has a version line) and sha256 for it, and removes the bottle block
+# and revision, which no longer apply. A source with no such tag yet is left alone.
 #
 # Usage: scripts/bump [--check | --pr] [formula ...]
 #   --check  only report what would change, and exit 1 if anything would
@@ -20,7 +22,7 @@ mode="write"
 case "${1-}" in
   --check) mode="check"; shift ;;
   --pr) mode="pr"; shift ;;
-  -h | --help) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 0 ;;
+  -h | --help) sed -n '2,16s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
 
 if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
@@ -29,7 +31,8 @@ if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
 fi
 
 tap=darkn3rd/vm-tools
-release_tag='^v[0-9]+(\.[0-9]+)*-ng\.[0-9]+$'
+fork_tag='^v[0-9]+(\.[0-9]+)*-ng\.[0-9]+$'
+upstream_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -59,11 +62,19 @@ for arg in "$@"; do
   # .../archive/refs/tags/TAG.tar.gz, or .../archive/COMMIT.tar.gz before the fork had a tag
   pinned="$(sed -nE 's|^https://github\.com/[^/]+/[^/]+/archive/(refs/tags/)?([^/]+)\.tar\.gz$|\2|p' <<<"$url_line")"
   [[ -n "$pinned" ]] || { echo "$name: url isn't a GitHub archive tarball" >&2; exit 2; }
+  # without a version line, Homebrew reads the version from the tag, v0.9.1.tar.gz
+  [[ -n "$old_version" ]] || old_version="${pinned#v}"
+
+  if [[ "${repo%%/*}" == "${tap%%/*}" ]]; then
+    release_tag="$fork_tag" example="v1.2.3-ng.1"
+  else
+    release_tag="$upstream_tag" example="v1.2.3"
+  fi
 
   tag="$(git ls-remote --tags --refs "https://github.com/$repo.git" |
     sed 's|.*refs/tags/||' | grep -E "$release_tag" | sort -V | tail -1)" || true
   if [[ -z "$tag" ]]; then
-    echo "$name: $repo has no release tag like v1.2.3-ng.1 yet; staying at $old_version"
+    echo "$name: $repo has no release tag like $example yet; staying at $old_version"
     continue
   fi
   if [[ "$tag" == "$pinned" ]]; then
@@ -95,10 +106,10 @@ for arg in "$@"; do
   curl -fsSL -o "$work/$name.tar.gz" "$url"
   sha256="$(shasum -a 256 "$work/$name.tar.gz" | cut -d' ' -f1)"
 
-  # version stays explicit: Homebrew reads v0.6.0-ng.2.tar.gz as version 2
+  # a fork's version stays explicit: Homebrew reads v0.6.0-ng.2.tar.gz as version 2
   URL="$url" VERSION="$version" SHA256="$sha256" perl -0pi -e '
     s/^  url "[^"]+"$/  url "$ENV{URL}"/m or die "no url line\n";
-    s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m or die "no version line\n";
+    s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m;
     s/^  sha256 "[0-9a-f]{64}"$/  sha256 "$ENV{SHA256}"/m or die "no sha256 line\n";
     s/^  revision \d+\n//m;
     s/\n  bottle do\n.*?\n  end\n//s;

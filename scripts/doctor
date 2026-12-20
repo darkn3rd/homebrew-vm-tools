@@ -9,7 +9,7 @@
 set -u -o pipefail
 
 readonly TAP=darkn3rd/vm-tools
-readonly FORMULAE="hyperkit xhyve vpnkit datakit"
+readonly FORMULAE="hyperkit xhyve vpnkit datakit gvproxy"
 # The tools whose versions brew style needs to find on the PATH, or it installs its own
 readonly BREW_STYLE_TOOLS="shellcheck actionlint"
 # The largest build, VPNKit's, fills about 1.2 GB with OCaml packages
