@@ -3,8 +3,9 @@
 #
 # The formula's head line names the source repository. A fork owned by this tap's owner is
 # released with tags named after the upstream version it builds on, then -ng. and a number:
-# v0.6.0-ng.1, v0.6.0-ng.2, then v0.7.0-ng.1 after upstream's 0.7.0. Any other repository is
-# followed by its own three-number release tags, such as v0.9.1, skipping v1.0.0-rc1 or v4. For
+# v0.6.0-ng.1, v0.6.0-ng.2, then v0.7.0-ng.1 after upstream's 0.7.0. Any other repository, and
+# a project of this tap's owner whose formula pins a three-number tag, is followed by its own
+# three-number release tags, such as v0.9.1, skipping v1.0.0-rc1 or v4. For
 # each formula, this finds the newest such tag, and if the formula doesn't pin it, sets url,
 # version (where the formula has a version line) and sha256 for it, and removes the bottle block
 # and revision, which no longer apply. A source with no such tag yet is left alone.
@@ -65,7 +66,8 @@ for arg in "$@"; do
   # without a version line, Homebrew reads the version from the tag, v0.9.1.tar.gz
   [[ -n "$old_version" ]] || old_version="${pinned#v}"
 
-  if [[ "${repo%%/*}" == "${tap%%/*}" ]]; then
+  # a fork pins an -ng. tag, or a commit before its first one; the owner's own projects pin v1.2.3
+  if [[ "${repo%%/*}" == "${tap%%/*}" ]] && ! grep -qE "$upstream_tag" <<<"$pinned"; then
     release_tag="$fork_tag" example="v1.2.3-ng.1"
   else
     release_tag="$upstream_tag" example="v1.2.3"
