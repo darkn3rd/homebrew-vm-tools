@@ -6,6 +6,11 @@ class VagrantRegistryBrowser < Formula
   # scripts/bump follows this project's release tags (v1.2.3); --HEAD builds this branch
   head "https://github.com/darkn3rd/vagrant-registry-browser.git", branch: "main"
 
+  bottle do
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/vagrant-registry-browser-0.1.0"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "98f6162d78f3b1520dd0c4bb4c445678b64bb53b9656e4fa04292a1513e4d988"
+  end
+
   depends_on "rust" => :build
 
   def install
