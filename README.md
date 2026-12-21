@@ -10,6 +10,7 @@ tools that are no longer packaged elsewhere, or not on their own for both Apple 
 | `vpnkit` | Gives a VM a network without root, by translating its traffic into the Mac's own connections | [darkn3rd/vpnkit](https://github.com/darkn3rd/vpnkit), `master` | Apple silicon, Intel |
 | `datakit` | A Git-backed database that a VM can mount over 9P | [darkn3rd/datakit](https://github.com/darkn3rd/datakit), `ng` branch | Apple silicon, Intel |
 | `gvproxy` | A VM network stack with port forwarding and DNS, from gvisor-tap-vsock | [containers/gvisor-tap-vsock](https://github.com/containers/gvisor-tap-vsock), `main` | Apple silicon, Intel |
+| `vagrant-registry-browser` (alias `vrb`) | A terminal UI for browsing, downloading and adding Vagrant boxes from the public registry; installs `vrb` | [darkn3rd/vagrant-registry-browser](https://github.com/darkn3rd/vagrant-registry-browser), `main` | Apple silicon, Intel |
 
 The first four build forks of [moby/hyperkit](https://github.com/moby/hyperkit),
 [machyve/xhyve](https://github.com/machyve/xhyve), [moby/vpnkit](https://github.com/moby/vpnkit)
@@ -23,6 +24,10 @@ repository. Each of these formulae builds a release tag of its fork.
 `gvproxy` formula: its `podman` builds gvproxy only into podman's private folder, and needs Apple
 silicon, as does the `gvproxy` in the libkrun/krun tap. If you install both taps' `gvproxy`,
 Homebrew links only one of them.
+
+`vagrant-registry-browser` builds its own project's release source with Rust. Its releases also
+have prebuilt binaries and install scripts; this formula builds from source instead, as the
+others do. `brew install darkn3rd/vm-tools/vrb` installs it by its alias.
 
 The bottles, built by this tap's CI, are in its GitHub releases.
 
@@ -57,9 +62,9 @@ Homebrew; a formula's build should take about as long. A bottle skips the build.
 
 The bottles are built on GitHub's `macos-26` (Apple silicon) and `macos-26-intel` runners.
 
-On Intel, `vpnkit`, `datakit` and `gvproxy` have no bottles. They build with `dune`, `opam` and
-`go`, which have no Intel bottles since Homebrew moved Intel to Tier 3, and `brew test-bot` skips a
-formula whose build tools would have to be compiled first. Installing one of them on Intel builds
+On Intel, `vpnkit`, `datakit`, `gvproxy` and `vagrant-registry-browser` have no bottles. They
+build with `dune`, `opam`, `go` and `rust`, which have no Intel bottles since Homebrew moved Intel
+to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. Installing one of them on Intel builds
 it from source, its build tools included; `vpnkit` and `datakit` have been built and tested that
 way.
 
@@ -73,6 +78,7 @@ builds on, then `-ng.` and a number. `v0.6.0-ng.1` and `v0.6.0-ng.2` build on up
 after upstream's 0.7.0 the next is `v0.7.0-ng.1`. The formula's version is the tag without the `v`.
 Until a fork has its first such tag, its formula stays on the commit it pins now. `gvproxy` follows
 upstream's own releases, `v0.9.1` and the like, and its version is the tag without the `v`.
+`vagrant-registry-browser` follows its own releases the same way.
 
 In each fork, `master` mirrors the project it was forked from, and the work is on another branch
 (the formula's `head` line names it, for `brew install --HEAD`). To bring upstream's changes in,
