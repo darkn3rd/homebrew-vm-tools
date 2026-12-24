@@ -11,6 +11,7 @@ tools that are no longer packaged elsewhere, or not on their own for both Apple 
 | `datakit` | A Git-backed database that a VM can mount over 9P | [darkn3rd/datakit](https://github.com/darkn3rd/datakit), `ng` branch | Apple silicon, Intel |
 | `gvproxy` | A VM network stack with port forwarding and DNS, from gvisor-tap-vsock | [containers/gvisor-tap-vsock](https://github.com/containers/gvisor-tap-vsock), `main` | Apple silicon, Intel |
 | `vagrant-registry-browser` (alias `vrb`) | A terminal UI for browsing, downloading and adding Vagrant boxes from the public registry; installs `vrb` | [darkn3rd/vagrant-registry-browser](https://github.com/darkn3rd/vagrant-registry-browser), `main` | Apple silicon, Intel |
+| `vagrant-rogue` | Vagrant 2.4.9 on Ruby 4.0; installs `vagrant` | [darkn3rd/rogue](https://github.com/darkn3rd/rogue), `ng-2` branch | Apple silicon, Intel |
 
 The first four build forks of [moby/hyperkit](https://github.com/moby/hyperkit),
 [machyve/xhyve](https://github.com/machyve/xhyve), [moby/vpnkit](https://github.com/moby/vpnkit)
@@ -28,6 +29,14 @@ Homebrew links only one of them.
 `vagrant-registry-browser` builds its own project's release source with Rust. Its releases also
 have prebuilt binaries and install scripts; this formula builds from source instead, as the
 others do. `brew install darkn3rd/vm-tools/vrb` installs it by its alias.
+
+`vagrant-rogue` builds a release tag of [darkn3rd/rogue](https://github.com/darkn3rd/rogue), an
+unofficial fork of [hashicorp/vagrant](https://github.com/hashicorp/vagrant), and runs it on
+Homebrew's Ruby 4.0. It isn't named `rogue` because Homebrew's own repository has a game by that
+name. HashiCorp's `vagrant` cask also installs a `vagrant` command, and on Intel both use
+`/usr/local/bin/vagrant`, so uninstall the cask there first. Its license is the
+[Business Source License](https://github.com/darkn3rd/rogue/blob/ng-2/LICENSE), as Vagrant 2.4.9's
+is, not an open source one.
 
 The bottles, built by this tap's CI, are in its GitHub releases.
 
@@ -76,6 +85,7 @@ September 2027. Until then, this tap keeps building Intel bottles.
 Each formula built from a fork builds a release of it: a tag named after the upstream version it
 builds on, then `-ng.` and a number. `v0.6.0-ng.1` and `v0.6.0-ng.2` build on upstream's 0.6.0, and
 after upstream's 0.7.0 the next is `v0.7.0-ng.1`. The formula's version is the tag without the `v`.
+`rogue`'s tags leave out the last dot: `v2.4.9-ng2`.
 Until a fork has its first such tag, its formula stays on the commit it pins now. `gvproxy` follows
 upstream's own releases, `v0.9.1` and the like, and its version is the tag without the `v`.
 `vagrant-registry-browser` follows its own releases the same way.
