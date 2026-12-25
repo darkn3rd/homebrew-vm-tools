@@ -35,8 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          # scripts/bump pushes each update's branch with this token
-          persist-credentials: true # zizmor: ignore[artipacked]
+          persist-credentials: false
 
       # scripts/bump compares versions as Homebrew does, to skip a tag that would be a downgrade
       - name: Set up Homebrew
@@ -44,12 +43,17 @@ jobs:
 
       - name: Set up git
         uses: Homebrew/actions/git-user-config@9938643fc0d849caeb9950072e7d54294e160eb2 # 2026.12.14.1
+        with:
+          # the default is the run's actor, which on a schedule is github-actions, not a real user
+          username: github-actions[bot]
 
       - name: Open pull requests for new release tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORMULAE: ${{ inputs.formulae }}
         run: |
+          # setup-homebrew swaps the checkout for its own clone, which has no token to push with
+          gh auth setup-git
           # FORMULAE is meant to split into words
           # shellcheck disable=SC2086
           scripts/bump --pr $FORMULAE
