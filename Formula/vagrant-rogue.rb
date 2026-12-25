@@ -8,6 +8,12 @@ class VagrantRogue < Formula
   # scripts/bump follows this fork's release tags (v1.2.3-ng4.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/rogue.git", branch: "ng-2"
 
+  bottle do
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/vagrant-rogue-2.4.9-ng2.1"
+    rebuild 1
+    sha256 cellar: :any, arm64_tahoe: "71deab69b652fbb167b73dc80962d6e19fd899cb40f87560d7fe8042982cf6af"
+  end
+
   depends_on "openssl@4" # the one Homebrew's Ruby uses, as both load into one process
   # rogue supports Ruby 3.3 to 4.0: once Homebrew's ruby is 4.1, this becomes ruby@4.0
   depends_on "ruby"
