@@ -31,8 +31,9 @@ have prebuilt binaries and install scripts; this formula builds from source inst
 others do. `brew install darkn3rd/vm-tools/vrb` installs it by its alias.
 
 `vagrant-rogue` builds a release tag of [darkn3rd/rogue](https://github.com/darkn3rd/rogue), an
-unofficial fork of [hashicorp/vagrant](https://github.com/hashicorp/vagrant), and runs it on
-Homebrew's Ruby 4.0. It isn't named `rogue` because Homebrew's own repository has a game by that
+unofficial fork of [hashicorp/vagrant](https://github.com/hashicorp/vagrant). Like HashiCorp's
+packages, it includes its own Ruby, 4.0.10, with OpenSSL 3.5. Their security fixes come with
+updates of this formula, not of Homebrew's `ruby` and `openssl`. It isn't named `rogue` because Homebrew's own repository has a game by that
 name. HashiCorp's `vagrant` cask also installs a `vagrant` command, and on Intel both use
 `/usr/local/bin/vagrant`, so uninstall the cask there first. Its license is the
 [Business Source License](https://github.com/darkn3rd/rogue/blob/ng-2/LICENSE), as Vagrant 2.4.9's
@@ -73,9 +74,13 @@ The bottles are built on GitHub's `macos-26` (Apple silicon) and `macos-26-intel
 
 On Intel, `vpnkit`, `datakit`, `gvproxy` and `vagrant-registry-browser` have no bottles. They
 build with `dune`, `opam`, `go` and `rust`, which have no Intel bottles since Homebrew moved Intel
-to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. Installing one of them on Intel builds
+to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. The Intel test
+still passes then, without having built or tested the formula. Installing one of them on Intel builds
 it from source, its build tools included; `vpnkit` and `datakit` have been built and tested that
 way.
+
+`vagrant-rogue` includes its own Ruby and OpenSSL partly for this reason: Homebrew's have no Intel
+bottles either.
 
 Homebrew moved Intel macOS to its Tier 3 support in September 2026 and plans to drop it in
 September 2027. Until then, this tap keeps building Intel bottles.
