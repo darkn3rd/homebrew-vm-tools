@@ -85,7 +85,8 @@ September 2027. Until then, this tap keeps building Intel bottles.
 Each formula built from a fork builds a release of it: a tag named after the upstream version it
 builds on, then `-ng.` and a number. `v0.6.0-ng.1` and `v0.6.0-ng.2` build on upstream's 0.6.0, and
 after upstream's 0.7.0 the next is `v0.7.0-ng.1`. The formula's version is the tag without the `v`.
-`rogue`'s tags leave out the last dot: `v2.4.9-ng2`.
+`rogue`'s tags leave out the last dot, and add a number for fixes: `v2.4.9-ng2`, then
+`v2.4.9-ng2.1`.
 Until a fork has its first such tag, its formula stays on the commit it pins now. `gvproxy` follows
 upstream's own releases, `v0.9.1` and the like, and its version is the tag without the `v`.
 `vagrant-registry-browser` follows its own releases the same way.

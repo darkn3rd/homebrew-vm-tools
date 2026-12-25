@@ -4,12 +4,12 @@
 # The formula's head line names the source repository. A fork owned by this tap's owner is
 # released with tags named after the upstream version it builds on, then -ng. and a number:
 # v0.6.0-ng.1, v0.6.0-ng.2, then v0.7.0-ng.1 after upstream's 0.7.0. rogue's tags leave out the
-# last dot, as in v2.4.9-ng2. Any other repository, and a project of this tap's owner whose
-# formula pins a three-number tag, is followed by its own three-number release tags, such as
-# v0.9.1, skipping v1.0.0-rc1 or v4. For
-# each formula, this finds the newest such tag, and if the formula doesn't pin it, sets url,
-# version (where the formula has a version line) and sha256 for it, and removes the bottle block
-# and revision, which no longer apply. A source with no such tag yet is left alone.
+# last dot, and add a number for fixes: v2.4.9-ng2, then v2.4.9-ng2.1. Any other repository, and a
+# project of this tap's owner whose formula pins a three-number tag, is followed by its own
+# three-number release tags, such as v0.9.1, skipping v1.0.0-rc1 or v4. For each formula, this
+# finds the newest such tag, and if the formula doesn't pin it, sets url, version (where the
+# formula has a version line) and sha256 for it, and removes the bottle block and revision, which
+# no longer apply. A source with no such tag yet is left alone.
 #
 # Usage: scripts/bump [--check | --pr] [formula ...]
 #   --check  only report what would change, and exit 1 if anything would
@@ -33,7 +33,7 @@ if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
 fi
 
 tap=darkn3rd/vm-tools
-fork_tag='^v[0-9]+(\.[0-9]+)*-ng\.?[0-9]+$'
+fork_tag='^v[0-9]+(\.[0-9]+)*-ng\.?[0-9]+(\.[0-9]+)?$'
 upstream_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

@@ -1,9 +1,9 @@
 class VagrantRogue < Formula
   desc "Vagrant for current Ruby versions, from the rogue fork"
   homepage "https://github.com/darkn3rd/rogue"
-  url "https://github.com/darkn3rd/rogue/archive/refs/tags/v2.4.9-ng2.tar.gz"
-  version "2.4.9-ng2"
-  sha256 "cb7bedc067dca12e666d0464998478688be16847868ece5c684bee1038112e86"
+  url "https://github.com/darkn3rd/rogue/archive/refs/tags/v2.4.9-ng2.1.tar.gz"
+  version "2.4.9-ng2.1"
+  sha256 "237b2742bc74dcc44785838702832a260852645d4eb6faf9332b42c8763c5e77"
   license "BUSL-1.1"
   # scripts/bump follows this fork's release tags (v1.2.3-ng4); --HEAD builds this branch
   head "https://github.com/darkn3rd/rogue.git", branch: "ng-2"
