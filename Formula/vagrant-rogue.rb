@@ -15,9 +15,9 @@ class VagrantRogue < Formula
   head "https://github.com/darkn3rd/rogue.git", branch: "ng-2"
 
   bottle do
-    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/vagrant-rogue-2.4.9-ng2.1"
-    rebuild 1
-    sha256 cellar: :any, arm64_tahoe: "71deab69b652fbb167b73dc80962d6e19fd899cb40f87560d7fe8042982cf6af"
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/vagrant-rogue-2.4.9-ng2.1_1"
+    sha256 arm64_tahoe: "f8cc0b7aed413b62f93064c3b32c024815aa54133315dc531fb295176d6e74cf"
+    sha256 tahoe:       "444c33e823fb9a70636a5750d83e88c2ceba44a34f6059a799c6cf514504bad9"
   end
 
   depends_on "ca-certificates"
