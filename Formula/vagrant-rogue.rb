@@ -5,7 +5,7 @@ class VagrantRogue < Formula
   version "2.4.9-ng2.1"
   sha256 "237b2742bc74dcc44785838702832a260852645d4eb6faf9332b42c8763c5e77"
   license "BUSL-1.1"
-  # scripts/bump follows this fork's release tags (v1.2.3-ng4); --HEAD builds this branch
+  # scripts/bump follows this fork's release tags (v1.2.3-ng4.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/rogue.git", branch: "ng-2"
 
   depends_on "openssl@4" # the one Homebrew's Ruby uses, as both load into one process
