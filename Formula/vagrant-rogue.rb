@@ -78,6 +78,9 @@ class VagrantRogue < Formula
     ENV["GEM_HOME"] = libexec
     system embedded/"bin/gem", "build", "vagrant.gemspec", "--output=vagrant.gem"
     system embedded/"bin/gem", "install", "--no-document", "vagrant.gem"
+    # Logs of building the native gems, which name Homebrew's build tools
+    rm Dir[libexec/"**/{mkmf.log,gem_make.out}"]
+
     # Updates come from Homebrew: Vagrant's own check offers HashiCorp's 2.4.9 as newer
     (bin/"vagrant").write_env_script libexec/"bin/vagrant",
                                      GEM_HOME: libexec, VAGRANT_CHECKPOINT_DISABLE: "1"
