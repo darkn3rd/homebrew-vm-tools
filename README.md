@@ -11,7 +11,7 @@ tools that are no longer packaged elsewhere, or not on their own for both Apple 
 | `datakit` | A Git-backed database that a VM can mount over 9P | [darkn3rd/datakit](https://github.com/darkn3rd/datakit), `ng` branch | Apple silicon, Intel |
 | `gvproxy` | A VM network stack with port forwarding and DNS, from gvisor-tap-vsock | [containers/gvisor-tap-vsock](https://github.com/containers/gvisor-tap-vsock), `main` | Apple silicon, Intel |
 | `vagrant-registry-browser` (alias `vrb`) | A terminal UI for browsing, downloading and adding Vagrant boxes from the public registry; installs `vrb` | [darkn3rd/vagrant-registry-browser](https://github.com/darkn3rd/vagrant-registry-browser), `main` | Apple silicon, Intel |
-| `vagrant-rogue` | Vagrant 2.4.9 on Ruby 4.0; installs `vagrant` | [darkn3rd/rogue](https://github.com/darkn3rd/rogue), `ng-2` branch | Apple silicon, Intel |
+| `vagrant-rogue` | Vagrant 2.4.9 on Ruby 4.0; installs `vagrant` | [darkn3rd/rogue](https://github.com/darkn3rd/rogue), `ng-2` branch | Apple silicon; untested on Intel |
 
 The first four build forks of [moby/hyperkit](https://github.com/moby/hyperkit),
 [machyve/xhyve](https://github.com/machyve/xhyve), [moby/vpnkit](https://github.com/moby/vpnkit)
@@ -71,14 +71,18 @@ Homebrew; a formula's build should take about as long. A bottle skips the build.
 
 The bottles are built on GitHub's `macos-26` (Apple silicon) and `macos-26-intel` runners.
 
-On Intel, `vpnkit`, `datakit`, `gvproxy` and `vagrant-registry-browser` have no bottles. They
-build with `dune`, `opam`, `go` and `rust`, which have no Intel bottles since Homebrew moved Intel
-to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. Installing one of them on Intel builds
-it from source, its build tools included; `vpnkit` and `datakit` have been built and tested that
-way.
+On Intel, `vpnkit`, `datakit`, `gvproxy`, `vagrant-registry-browser` and `vagrant-rogue` have no
+bottles. The first four build with `dune`, `opam`, `go` and `rust`, and `vagrant-rogue` runs on
+`ruby` and `openssl@4`. None of those has Intel bottles since Homebrew moved Intel to Tier 3, and
+`brew test-bot` skips a formula whose dependencies would have to be compiled first. The Intel test
+still passes then, without having built or tested the formula.
+
+Installing one of them on Intel builds it from source, along with those dependencies. `vpnkit` and
+`datakit` have been built and tested that way; `vagrant-rogue` has not.
 
 Homebrew moved Intel macOS to its Tier 3 support in September 2026 and plans to drop it in
-September 2027. Until then, this tap keeps building Intel bottles.
+September 2027. Until then, this tap keeps building Intel bottles for
+`hyperkit` and `xhyve`.
 
 ## Updates and bottles
 
