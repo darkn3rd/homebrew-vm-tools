@@ -19,6 +19,13 @@ class Vpnkit < Formula
     # Some packages build with make, which races in parallel (num), and Homebrew's MAKEFLAGS
     # would reach them through dune. dune still builds in parallel.
     ENV.deparallelize
+    # The lock files fetch menhir from INRIA's GitLab, which can answer with a "busy" page in place
+    # of the archive. opam's cache has the same file, under the checksum the lock files pin.
+    menhir_sha512 = "aafad186f328ae8dd4cc69af0f30c1a0b208cf5148a7a94c150099be03838503" \
+                    "c5ec12918de26cd7f794b5a72f114bc1bae8d81058bd0ea10372a3b06818687e"
+    inreplace Dir["dune.lock/menhir*.pkg"],
+              "https://gitlab.inria.fr/fpottier/menhir/-/archive/20260209/archive.tar.gz",
+              "https://opam.ocaml.org/cache/sha512/aa/#{menhir_sha512}"
     system "dune", "build", "--workspace=dune-workspace.ci", "--profile=release", "@install"
     # dune's install folder only has a link into the build tree
     bin.install (buildpath/"_build/install/default/bin/vpnkit").realpath => "vpnkit"
