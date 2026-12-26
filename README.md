@@ -108,8 +108,9 @@ sync `master`, merge it into that branch, and tag a release.
    whose `master` lacks commits from its parent's, and closes it once the fork has caught up.
 3. `.github/workflows/tests.yml` builds and tests the changed formula on both runners with
    `brew test-bot`, and keeps the bottles as workflow artifacts. A pull request you open runs it
-   by itself. GitHub starts no workflow for a pull request that the bump workflow opens, so the
-   bump workflow starts `tests.yml` on its branch, naming the formula.
+   by itself. GitHub holds the tests of a pull request that the bump workflow opens for approval,
+   so the bump workflow starts `tests.yml` on its branch, naming the formula. Leave the held run:
+   **brew pr-pull** takes the bottles from the newest one.
 4. Once the tests pass, run the **brew pr-pull** workflow (`.github/workflows/publish.yml`) by
    hand, with the pull request's number. It uploads the bottles to a GitHub release named
    `<formula>-<version>`, adds a `bottle do` block to the formula and pushes to `main`. Don't
