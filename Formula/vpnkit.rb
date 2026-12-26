@@ -1,17 +1,12 @@
 class Vpnkit < Formula
   desc "Gives a VM a network without root, using the host's own connections"
   homepage "https://github.com/darkn3rd/vpnkit"
-  url "https://github.com/darkn3rd/vpnkit/archive/refs/tags/v0.6.0-ng.1.tar.gz"
-  version "0.6.0-ng.1"
-  sha256 "b099e66fdf05128ed2dae9b283e85d5df1bed5a7374a63c058e2389d59a9476c"
+  url "https://github.com/darkn3rd/vpnkit/archive/refs/tags/v0.6.0-ng.2.tar.gz"
+  version "0.6.0-ng.2"
+  sha256 "d175a246d32ec5b2136dfd903fa1df88ce42d62da8bdb403ceb37632bda44e70"
   license "Apache-2.0"
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/vpnkit.git", branch: "master"
-
-  bottle do
-    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/vpnkit-0.6.0-ng.1"
-    sha256 cellar: :any_skip_relocation, arm64_tahoe: "bc94487d557fad75a420d4348b6f34c1c3f18bee49c5b698cd2bd50f01d2afac"
-  end
 
   depends_on "dune" => :build
   depends_on "pkgconf" => :build
