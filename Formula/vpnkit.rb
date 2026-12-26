@@ -8,6 +8,12 @@ class Vpnkit < Formula
   # scripts/bump follows this fork's release tags (v1.2.3-ng.1); --HEAD builds this branch
   head "https://github.com/darkn3rd/vpnkit.git", branch: "master"
 
+  bottle do
+    root_url "https://github.com/darkn3rd/homebrew-vm-tools/releases/download/vpnkit-0.6.0-ng.2"
+    rebuild 1
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "42f39efdb68764e3f8fa85e7b205a75d6680f67801537b00de1afb88866e90a4"
+  end
+
   depends_on "dune" => :build
   depends_on "pkgconf" => :build
   depends_on :macos
