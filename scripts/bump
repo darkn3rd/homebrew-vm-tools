@@ -45,6 +45,18 @@ older_in_homebrew() {
   brew ruby -e 'exit(Version.new(ARGV[0]) < Version.new(ARGV[1]) ? 0 : 1)' "$1" "$2" 2>/dev/null
 }
 
+# Waits up to a minute for the run of tests.yml that GitHub creates for a new pull request
+wait_for_pr_run() {
+  local count try
+  for try in {1..20}; do
+    [[ "$try" == 1 ]] || sleep 3
+    count="$(gh api "repos/{owner}/{repo}/actions/workflows/tests.yml/runs?event=pull_request&head_sha=$1" \
+      --jq .total_count)" || count=0
+    [[ "$count" -eq 0 ]] || return 0
+  done
+  return 1
+}
+
 if [[ $# -eq 0 ]]; then
   set -- Formula/*.rb
 fi
@@ -131,8 +143,11 @@ Changes since $pinned: https://github.com/$repo/compare/$pinned...$tag
 \`tests.yml\` builds the bottles. When it passes, publish with the **brew pr-pull** workflow and this pull request's number; don't merge it.
 EOF
     )"
-    # A pull request opened with GITHUB_TOKEN starts no workflows, but a dispatch does,
-    # and brew pr-pull finds the run by the pull request's head commit
+    # GitHub holds the run of a pull request opened with GITHUB_TOKEN for approval, so the tests
+    # are dispatched. brew pr-pull takes bottles from the newest run on the head commit, so this
+    # must come after the held run, which has none.
+    wait_for_pr_run "$(git rev-parse HEAD)" ||
+      echo "$name: saw no pull request run of tests.yml; brew pr-pull may not find the bottles" >&2
     gh workflow run tests.yml --ref "$pr_branch" -f formulae="$tap/$name"
 
     # An older update of this formula that is still open has been overtaken by this one
