@@ -65,6 +65,16 @@ jobs:
             --testing-formulae="$TESTING_FORMULAE" \
             --added-formulae="$ADDED_FORMULAE" \
             --deleted-formulae="$DELETED_FORMULAE"
+
+          # test-bot ignores a failed build or test of a formula that has no bottle for this macOS and
+          # isn't new, which is every update from scripts/bump. It always ignores linkage --strict,
+          # which is only advice.
+          ignored="$(sed -n '/^brew /{/ --strict /!p;}' steps_output.txt)"
+          if [[ -n "$ignored" ]]
+          then
+            echo "::error::test-bot ignored a failure: $(tr '\n' ' ' <<<"$ignored")"
+            exit 1
+          fi
         if: >-
           steps.packages-detect.outputs.testing_formulae || steps.packages-detect.outputs.deleted_formulae ||
           inputs.formulae
