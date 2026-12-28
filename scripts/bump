@@ -11,6 +11,10 @@
 # formula has a version line) and sha256 for it, and removes the bottle block and revision, which
 # no longer apply. A source with no such tag yet is left alone.
 #
+# A formula that installs a project's own release binaries has a url for each platform, under
+# releases/download/TAG/. All of them move to the new tag, with checksums from the sha256.sum file
+# in that release. Until the release has that file, the formula is left alone.
+#
 # Usage: scripts/bump [--check | --pr] [formula ...]
 #   --check  only report what would change, and exit 1 if anything would
 #   --pr     for each update, push a branch, open a pull request and start tests.yml on it
@@ -24,7 +28,7 @@ mode="write"
 case "${1-}" in
   --check) mode="check"; shift ;;
   --pr) mode="pr"; shift ;;
-  -h | --help) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 0 ;;
+  -h | --help) sed -n '2,22s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
 
 if [[ "$mode" == pr && -n "$(git status --porcelain)" ]]; then
@@ -68,14 +72,21 @@ for arg in "$@"; do
   file="Formula/$name.rb"
   [[ -f "$file" ]] || { echo "$name: no $file" >&2; exit 2; }
 
-  # head "https://github.com/OWNER/REPO.git", branch: "BRANCH"
-  repo="$(sed -nE 's|^  head "https://github\.com/([^"]+)\.git".*|\1|p' "$file")"
+  # head "https://github.com/OWNER/REPO.git", branch: "BRANCH", or the same as a url in a head block
+  repo="$(sed -nE 's#^ +(head|url) "https://github\.com/([^"]+)\.git".*#\2#p' "$file")"
   [[ -n "$repo" ]] || { echo "$name: no head line with a GitHub URL" >&2; exit 2; }
   url_line="$(sed -nE 's/^  url "([^"]+)"$/\1/p' "$file")"
   old_version="$(sed -nE 's/^  version "([^"]+)"$/\1/p' "$file")"
   # .../archive/refs/tags/TAG.tar.gz, or .../archive/COMMIT.tar.gz before the fork had a tag
   pinned="$(sed -nE 's|^https://github\.com/[^/]+/[^/]+/archive/(refs/tags/)?([^/]+)\.tar\.gz$|\2|p' <<<"$url_line")"
-  [[ -n "$pinned" ]] || { echo "$name: url isn't a GitHub archive tarball" >&2; exit 2; }
+  # or .../releases/download/TAG/FILE, one for each platform
+  prebuilt=""
+  if [[ -z "$pinned" ]]; then
+    pinned="$(sed -nE 's|^ +url "https://github\.com/[^/]+/[^/]+/releases/download/([^/]+)/.*|\1|p' "$file" | sort -u)"
+    prebuilt=1
+  fi
+  [[ -n "$pinned" && "$pinned" != *$'\n'* ]] ||
+    { echo "$name: no GitHub archive tarball or release binaries of one tag in its url" >&2; exit 2; }
   # without a version line, Homebrew reads the version from the tag, v0.9.1.tar.gz
   [[ -n "$old_version" ]] || old_version="${pinned#v}"
 
@@ -104,6 +115,12 @@ for arg in "$@"; do
     outdated=1
     continue
   fi
+  # A tag exists before its release does: the binaries are built after it is pushed
+  if [[ -n "$prebuilt" ]] && ! curl -fsSL -o "$work/$name.sum" \
+    "https://github.com/$repo/releases/download/$tag/sha256.sum"; then
+    echo "$name: $repo $tag has no sha256.sum yet; staying at $old_version" >&2
+    continue
+  fi
   outdated=1
   echo "$name: $old_version -> $version ($repo $tag)"
   [[ "$mode" == check ]] && continue
@@ -117,18 +134,34 @@ for arg in "$@"; do
     git switch --quiet --create "$pr_branch" origin/main
   fi
 
-  url="https://github.com/$repo/archive/refs/tags/$tag.tar.gz"
-  curl -fsSL -o "$work/$name.tar.gz" "$url"
-  sha256="$(shasum -a 256 "$work/$name.tar.gz" | cut -d' ' -f1)"
+  if [[ -n "$prebuilt" ]]; then
+    TAG="$tag" VERSION="$version" SUMS="$work/$name.sum" perl -0pi -e '
+      BEGIN {
+        open my $sums, "<", $ENV{SUMS} or die "no checksums\n";
+        local $/ = "\n"; # -0 reads whole files
+        while (<$sums>) { $sha{$2} = $1 if /^([0-9a-f]{64}) [ *](\S+)$/ }
+      }
+      s{(/releases/download/)[^/"]+/([^/"]+)("\n\s+sha256 ")[0-9a-f]{64}"}
+       {$1 . "$ENV{TAG}/$2$3" . ($sha{$2} // die "no checksum for $2\n") . "\""}ge
+        or die "no release url with a sha256 line\n";
+      s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m or die "no version line\n";
+      s/^  revision \d+\n//m;
+      s/\n  bottle do\n.*?\n  end\n//s;
+    ' "$file"
+  else
+    url="https://github.com/$repo/archive/refs/tags/$tag.tar.gz"
+    curl -fsSL -o "$work/$name.tar.gz" "$url"
+    sha256="$(shasum -a 256 "$work/$name.tar.gz" | cut -d' ' -f1)"
 
-  # a fork's version stays explicit: Homebrew reads v0.6.0-ng.2.tar.gz as version 2
-  URL="$url" VERSION="$version" SHA256="$sha256" perl -0pi -e '
-    s/^  url "[^"]+"$/  url "$ENV{URL}"/m or die "no url line\n";
-    s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m;
-    s/^  sha256 "[0-9a-f]{64}"$/  sha256 "$ENV{SHA256}"/m or die "no sha256 line\n";
-    s/^  revision \d+\n//m;
-    s/\n  bottle do\n.*?\n  end\n//s;
-  ' "$file"
+    # a fork's version stays explicit: Homebrew reads v0.6.0-ng.2.tar.gz as version 2
+    URL="$url" VERSION="$version" SHA256="$sha256" perl -0pi -e '
+      s/^  url "[^"]+"$/  url "$ENV{URL}"/m or die "no url line\n";
+      s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m;
+      s/^  sha256 "[0-9a-f]{64}"$/  sha256 "$ENV{SHA256}"/m or die "no sha256 line\n";
+      s/^  revision \d+\n//m;
+      s/\n  bottle do\n.*?\n  end\n//s;
+    ' "$file"
+  fi
 
   if [[ "$mode" == pr ]]; then
     git add "$file"
