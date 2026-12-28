@@ -26,9 +26,10 @@ repository. Each of these formulae builds a release tag of its fork.
 silicon, as does the `gvproxy` in the libkrun/krun tap. If you install both taps' `gvproxy`,
 Homebrew links only one of them.
 
-`vagrant-registry-browser` builds its own project's release source with Rust. Its releases also
-have prebuilt binaries and install scripts; this formula builds from source instead, as the
-others do. `brew install darkn3rd/vm-tools/vrb` installs it by its alias.
+`vagrant-registry-browser` installs the prebuilt binary from its own project's release, for Apple
+silicon, Intel or x86_64 Linux, so it needs no compiler. `brew install darkn3rd/vm-tools/vrb`
+installs it by its alias. To compile the latest `main` with Rust instead, add `--HEAD`; on Intel
+that builds Rust and LLVM from source first, which can take three hours or more.
 
 `vagrant-rogue` builds a release tag of [darkn3rd/rogue](https://github.com/darkn3rd/rogue), an
 unofficial fork of [hashicorp/vagrant](https://github.com/hashicorp/vagrant). Like HashiCorp's
@@ -72,9 +73,8 @@ Homebrew; a formula's build should take about as long. A bottle skips the build.
 
 The bottles are built on GitHub's `macos-26` (Apple silicon) and `macos-26-intel` runners.
 
-On Intel, `vpnkit`, `datakit`, `gvproxy` and `vagrant-registry-browser` have no bottles. They
-build with `dune`, `opam`, `go` and `rust`, which have no Intel bottles since Homebrew moved Intel
-to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. The Intel test
+On Intel, `vpnkit`, `datakit` and `gvproxy` have no bottles. They build with `dune`, `opam` and
+`go`, which have no Intel bottles since Homebrew moved Intel to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. The Intel test
 still passes then, without having built or tested the formula. Installing one of them on Intel builds
 it from source, its build tools included; `vpnkit` and `datakit` have been built and tested that
 way.
