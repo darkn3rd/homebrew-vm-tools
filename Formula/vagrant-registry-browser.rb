@@ -1,7 +1,12 @@
 class VagrantRegistryBrowser < Formula
   desc "Terminal UI for browsing the public Vagrant box registry"
   homepage "https://github.com/darkn3rd/vagrant-registry-browser"
-  version "0.2.1"
+
+  # Only --HEAD compiles
+  head do
+    url "https://github.com/darkn3rd/vagrant-registry-browser.git", branch: "main"
+    depends_on "rust" => :build
+  end
 
   # The project's own release binaries: installing needs no compiler
   on_macos do
@@ -15,16 +20,12 @@ class VagrantRegistryBrowser < Formula
     end
   end
 
+  # No arm64 binary for Linux: only --HEAD there
   on_linux do
-    depends_on arch: :x86_64
-    url "https://github.com/darkn3rd/vagrant-registry-browser/releases/download/v0.2.1/vrb-x86_64-unknown-linux-musl.tar.xz"
-    sha256 "19e6b2f031adedb27360b7c696071d97cba12ade6e89c592922b8e92001a91e1"
-  end
-
-  # Only --HEAD compiles
-  head do
-    url "https://github.com/darkn3rd/vagrant-registry-browser.git", branch: "main"
-    depends_on "rust" => :build
+    on_intel do
+      url "https://github.com/darkn3rd/vagrant-registry-browser/releases/download/v0.2.1/vrb-x86_64-unknown-linux-musl.tar.xz"
+      sha256 "19e6b2f031adedb27360b7c696071d97cba12ade6e89c592922b8e92001a91e1"
+    end
   end
 
   def install

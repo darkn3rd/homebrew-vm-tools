@@ -144,7 +144,7 @@ for arg in "$@"; do
       s{(/releases/download/)[^/"]+/([^/"]+)("\n\s+sha256 ")[0-9a-f]{64}"}
        {$1 . "$ENV{TAG}/$2$3" . ($sha{$2} // die "no checksum for $2\n") . "\""}ge
         or die "no release url with a sha256 line\n";
-      s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m or die "no version line\n";
+      s/^  version "[^"]+"$/  version "$ENV{VERSION}"/m;
       s/^  revision \d+\n//m;
       s/\n  bottle do\n.*?\n  end\n//s;
     ' "$file"
