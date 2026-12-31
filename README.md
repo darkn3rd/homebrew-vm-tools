@@ -21,7 +21,9 @@ OCaml 4.07 to 4.14, which Apple silicon needs, with patched copies of three 2019
 `opam-overlay` folder. None of these projects publishes binaries, and none is in Homebrew's own
 repository. Each of these formulae builds a release tag of its fork.
 
-`gvproxy` builds upstream's own release source, unchanged. Homebrew's own repository has no
+`gvproxy` installs the prebuilt Mac binary from upstream's own release, for Apple silicon and Intel,
+so it needs no compiler. To compile the latest `main` with Go instead, add `--HEAD`; on Intel that
+builds Go from source first. Homebrew's own repository has no
 `gvproxy` formula: its `podman` builds gvproxy only into podman's private folder, and needs Apple
 silicon, as does the `gvproxy` in the libkrun/krun tap. If you install both taps' `gvproxy`,
 Homebrew links only one of them.
@@ -73,8 +75,8 @@ Homebrew; a formula's build should take about as long. A bottle skips the build.
 
 The bottles are built on GitHub's `macos-26` (Apple silicon) and `macos-26-intel` runners.
 
-On Intel, `vpnkit`, `datakit` and `gvproxy` have no bottles. They build with `dune`, `opam` and
-`go`, which have no Intel bottles since Homebrew moved Intel to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. The Intel test
+On Intel, `vpnkit` and `datakit` have no bottles. They build with `dune` and `opam`, which have no
+Intel bottles since Homebrew moved Intel to Tier 3, and `brew test-bot` skips a formula whose build tools would have to be compiled first. The Intel test
 still passes then, without having built or tested the formula. Installing one of them on Intel builds
 it from source, its build tools included; `vpnkit` and `datakit` have been built and tested that
 way.
